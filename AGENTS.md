@@ -17,8 +17,9 @@
 ## Git & Workflow
 - **Immer einen Branch erstellen:** Vor jeder Änderung am Code oder an der Konfiguration einen eigenen Git-Branch anlegen (nicht direkt auf `main` arbeiten).
 - **Commits und Pushes abfragen:** Vor jedem `git commit` und `git push` ausdrücklich um Erlaubnis fragen.
+- **PR nach dem Push:** Nach dem Push des Branches einen Pull Request (PR) erstellen.
 
 ## Testen
-- **Immer testen (inkl. Browser-Test):** Jede Änderung muss vor Abschluss getestet werden – inklusive eines echten Browser-Tests des laufenden Spiels (z. B. Starten des Spiels, Prüfen auf Konsolenfehler und Testen der geänderten Funktion).
+- **Immer testen (inkl. Antigravity-Browser-Test):** Jede Änderung muss vor Abschluss im integrierten Antigravity-Browser getestet werden (z. B. Starten des Spiels, Prüfen auf Konsolenfehler und Testen der geänderten Funktion).
 - Für Tests mit `config.json` oder Online-Modus einen lokalen Webserver im Projektordner starten (z. B. `python -m http.server 8000`), da Browser `config.json` über `file://` blockieren.
 - Bei Änderungen an Steuerung, UI oder Layout auch die Touch-Tasten und schmale Viewports prüfen.
