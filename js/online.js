@@ -1,8 +1,23 @@
-/* Klecksball – Online-Modus über den Spielraum von Claude-Artifacts */
+/* Klecksball – Online-Modus direkt im Browser über WebRTC (PeerJS) */
 
 /* Online: Jeder Browser rechnet seinen eigenen Klecks sofort selbst. Den Ball rechnet, auf wessen Seite er gerade ist;
    fliegt er übers Netz, wechselt die Ball-Hoheit. Rot führt Spielstand, Aufschlag und Pause. */
-let roomNs,room=null,role=null,code='',guestSeen=false,hostSeen=false,seq=0,lastSend=0,waitBack=false,joinTry=0,sendNow=false;
+const PEER_PREFIX='klecksball-v1-';
+const PEER_URLS=[
+  'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
+  'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
+];
+const PEER_OPTS={
+  config:{
+    iceServers:[
+      {urls:'stun:stun.l.google.com:19302'},
+      {urls:'stun:stun1.l.google.com:19302'},
+      {urls:'stun:stun.cloudflare.com:3478'}
+    ]
+  }
+};
+let peerLibPromise=null;
+let room=null,role=null,code='',guestSeen=false,hostSeen=false,seq=0,lastSend=0,waitBack=false,joinTry=0,sendNow=false;
 let ballOwner=0,ballK=0,lastH=-1,rally=0,seenRally=-1,reported=-1,prN=0,prLast=null,hostPrSeen=null,lastQ={},lastFxBy={};
 const ballOff={x:0,y:0};
 /* Laufzeitmessung: jeder sendet seine Uhrzeit mit und spiegelt die zuletzt empfangene zurück */
@@ -11,14 +26,247 @@ const leadFrames=()=>Math.min(30,Math.round(rttEst/2/STEP));
 const tgt={P:{x:175,y:G-R,vx:0,vy:0},A:{x:625,y:G-R,vx:0,vy:0}};
 const mySide=()=>role==='host'?0:role==='guest'?1:-1;
 const ownBall=()=>mode!=='online'||ballOwner===mySide();
-const link=()=>ART_URL+'#spiel-'+code;
+const link=()=>location.href.split('#')[0]+'#spiel-'+code;
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('');
 const hashCode=()=>{const m=/^#spiel-([a-z0-9]{6})$/.exec(location.hash||'');return m?m[1]:''};
-async function getRoom(){
-  if(roomNs!==undefined)return roomNs;
-  try{roomNs=(await window.claude?.use?.('room'))||null}catch(e){roomNs=null}
-  return roomNs;
+
+function loadPeerJS(){
+  if(typeof Peer!=='undefined')return Promise.resolve();
+  if(peerLibPromise)return peerLibPromise;
+  peerLibPromise=(async()=>{
+    for(const url of PEER_URLS){
+      try{
+        await new Promise((res,rej)=>{
+          const s=document.createElement('script');
+          s.src=url;s.async=true;
+          s.onload=()=>typeof Peer!=='undefined'?res():rej(new Error('Peer fehlt'));
+          s.onerror=()=>rej(new Error('Laden fehlgeschlagen'));
+          document.head.appendChild(s);
+        });
+        return;
+      }catch(e){}
+    }
+    peerLibPromise=null;
+    throw new Error('offline');
+  })();
+  return peerLibPromise;
 }
+
+function peerError(code,msg){const e=new Error(msg||code);e.code=code;return e}
+
+/* Host-Raum: reserviert die Raum-ID bei PeerJS und verteilt Zustände an Blau und eventuelle Zuschauer */
+function openHostRoom(roomCode){
+  return new Promise((resolve,reject)=>{
+    const peer=new Peer(PEER_PREFIX+roomCode,PEER_OPTS);
+    let opened=false,closed=false,myPresence=null,lastSentAt=0,guestPeerId=null;
+    const clients=new Map();
+    const timer=setTimeout(()=>{
+      if(opened)return;
+      closed=true;try{peer.destroy()}catch(e){}
+      reject(peerError('timeout','Zeitüberschreitung beim Verbinden'));
+    },12000);
+
+    const dropClient=pid=>{
+      const entry=clients.get(pid);
+      if(!entry)return;
+      clients.delete(pid);
+      if(guestPeerId===pid)guestPeerId=null;
+      for(const [,o]of clients)if(o.conn.open)try{o.conn.send({bye:pid})}catch(e){}
+    };
+
+    const hbTimer=setInterval(()=>{
+      if(closed)return;
+      const now=performance.now();
+      for(const [pid,e]of Array.from(clients.entries())){
+        if(now-e.lastSeen>8000){try{e.conn.close()}catch(err){}dropClient(pid);continue}
+        if(e.conn.open&&now-lastSentAt>1000)try{e.conn.send({hb:1})}catch(err){}
+      }
+      if(now-lastSentAt>1000)lastSentAt=now;
+    },1500);
+
+    peer.on('open',()=>{
+      if(closed)return;
+      opened=true;clearTimeout(timer);
+      resolve({
+        isHost:true,
+        slot:'host',
+        peers(){
+          const list=[{peer:peer.id,sameTab:true,presence:myPresence}];
+          for(const [pid,e]of clients)list.push({peer:pid,sameTab:false,presence:e.presence});
+          return list;
+        },
+        presence(p){
+          myPresence=p;lastSentAt=performance.now();
+          const pkt={peer:peer.id,p};
+          for(const [,e]of clients)if(e.conn.open)try{e.conn.send(pkt)}catch(err){}
+          return Promise.resolve();
+        },
+        leave(){
+          if(closed)return Promise.resolve();
+          closed=true;clearTimeout(timer);clearInterval(hbTimer);
+          for(const [,e]of clients)try{e.conn.close()}catch(err){}
+          clients.clear();
+          try{peer.destroy()}catch(err){}
+          return Promise.resolve();
+        }
+      });
+    });
+
+    peer.on('connection',conn=>{
+      if(closed){try{conn.close()}catch(e){}return}
+      const entry={conn,presence:null,lastSeen:performance.now()};
+      const onOpen=()=>{
+        if(closed||clients.has(conn.peer))return;
+        clients.set(conn.peer,entry);
+        if(!guestPeerId)guestPeerId=conn.peer;
+        const slot=conn.peer===guestPeerId?'guest':'watch';
+        const snap=[];
+        if(myPresence)snap.push({peer:peer.id,p:myPresence});
+        for(const [pid,o]of clients)if(pid!==conn.peer&&o.presence)snap.push({peer:pid,p:o.presence});
+        try{conn.send({snap,slot})}catch(e){}
+      };
+      conn.on('open',onOpen);
+      conn.on('data',d=>{
+        if(closed||!d||typeof d!=='object')return;
+        entry.lastSeen=performance.now();
+        if(d.p&&typeof d.p==='object'){
+          entry.presence=d.p;
+          const pkt={peer:conn.peer,p:d.p};
+          for(const [pid,o]of clients)if(pid!==conn.peer&&o.conn.open)try{o.conn.send(pkt)}catch(e){}
+        }
+      });
+      conn.on('close',()=>dropClient(conn.peer));
+      conn.on('error',()=>dropClient(conn.peer));
+      conn.on('iceStateChanged',st=>{if(st==='failed'||st==='closed')dropClient(conn.peer)});
+      if(conn.open)onOpen();
+    });
+
+    peer.on('disconnected',()=>{
+      if(!closed&&!peer.destroyed)setTimeout(()=>{if(!closed&&!peer.destroyed&&peer.disconnected)try{peer.reconnect()}catch(e){}},1500);
+    });
+    peer.on('error',err=>{
+      if(!opened){
+        closed=true;clearTimeout(timer);clearInterval(hbTimer);
+        try{peer.destroy()}catch(e){}
+        reject(peerError(err?.type||'error',err?.message));
+      }
+    });
+  });
+}
+
+/* Gast-Raum: verbindet sich per WebRTC direkt mit dem Host (und verbindet bei Neustart von Rot automatisch neu) */
+function openGuestRoom(roomCode){
+  return new Promise((resolve,reject)=>{
+    const hostId=PEER_PREFIX+roomCode;
+    const peer=new Peer(PEER_OPTS);
+    let ready=false,closed=false,conn=null,myPresence=null,lastSentAt=0,lastHostSeen=0,reconnT=null,assignedSlot=null;
+    const remote=new Map();
+
+    const failInit=(errCode,msg)=>{
+      if(ready||closed)return;
+      closed=true;clearTimeout(initTimer);clearInterval(hbTimer);clearTimeout(reconnT);
+      try{conn?.close()}catch(e){}
+      try{peer.destroy()}catch(e){}
+      reject(peerError(errCode,msg));
+    };
+
+    const initTimer=setTimeout(()=>failInit('webrtc-timeout','Direkte Verbindung (WebRTC) konnte nicht aufgebaut werden'),10000);
+
+    const scheduleReconnect=()=>{
+      if(closed||!ready||reconnT)return;
+      reconnT=setTimeout(()=>{
+        reconnT=null;
+        if(closed||!ready||(conn&&conn.open))return;
+        if(peer.destroyed)return;
+        if(peer.disconnected){try{peer.reconnect()}catch(e){}scheduleReconnect();return}
+        connectHost();
+      },2500);
+    };
+
+    const dropHost=c=>{
+      if(conn&&c&&conn!==c)return;
+      conn=null;remote.clear();
+      if(ready&&!closed)scheduleReconnect();
+    };
+
+    const finishReady=()=>{
+      if(ready||closed)return;
+      ready=true;clearTimeout(initTimer);
+      resolve({
+        isHost:false,
+        get slot(){return assignedSlot},
+        peers(){
+          const list=[{peer:peer.id,sameTab:true,presence:myPresence}];
+          for(const [pid,p]of remote)list.push({peer:pid,sameTab:false,presence:p});
+          return list;
+        },
+        presence(p){
+          myPresence=p;lastSentAt=performance.now();
+          if(conn&&conn.open)try{conn.send({p})}catch(e){}
+          return Promise.resolve();
+        },
+        leave(){
+          if(closed)return Promise.resolve();
+          closed=true;clearTimeout(initTimer);clearInterval(hbTimer);clearTimeout(reconnT);
+          try{conn?.close()}catch(e){}
+          remote.clear();
+          try{peer.destroy()}catch(e){}
+          return Promise.resolve();
+        }
+      });
+    };
+
+    const connectHost=()=>{
+      if(closed||peer.destroyed)return;
+      const c=peer.connect(hostId,{reliable:true,serialization:'json'});
+      conn=c;
+      c.on('open',()=>{
+        if(closed||conn!==c){try{c.close()}catch(e){}return}
+        lastHostSeen=performance.now();
+        if(myPresence)try{c.send({p:myPresence})}catch(e){}
+      });
+      c.on('data',d=>{
+        if(closed||conn!==c||!d||typeof d!=='object')return;
+        lastHostSeen=performance.now();
+        if(Array.isArray(d.snap)){
+          remote.clear();
+          for(const item of d.snap)if(item&&item.peer&&item.p)remote.set(item.peer,item.p);
+          if(d.slot==='guest'||d.slot==='watch')assignedSlot=d.slot;
+          if(!ready&&Array.from(remote.values()).some(p=>p&&p.role==='host'))finishReady();
+          return;
+        }
+        if(d.bye){remote.delete(d.bye);return}
+        if(d.peer&&d.p&&typeof d.p==='object'){
+          remote.set(d.peer,d.p);
+          if(!ready&&d.p.role==='host')finishReady();
+        }
+      });
+      c.on('close',()=>dropHost(c));
+      c.on('error',()=>dropHost(c));
+      c.on('iceStateChanged',st=>{if(st==='failed'||st==='closed')dropHost(c)});
+    };
+
+    const hbTimer=setInterval(()=>{
+      if(closed||!ready)return;
+      const now=performance.now();
+      if(conn&&conn.open){
+        if(lastHostSeen&&now-lastHostSeen>8000){const old=conn;try{old.close()}catch(e){}dropHost(old);return}
+        if(now-lastSentAt>1000){lastSentAt=now;try{conn.send({hb:1})}catch(e){}}
+      }else if(!reconnT)scheduleReconnect();
+    },1500);
+
+    peer.on('open',()=>{if(!closed)connectHost()});
+    peer.on('disconnected',()=>{
+      if(!closed&&!peer.destroyed)setTimeout(()=>{if(!closed&&!peer.destroyed&&peer.disconnected)try{peer.reconnect()}catch(e){}},1500);
+    });
+    peer.on('error',err=>{
+      const t=err?.type||'error';
+      if(!ready)failInit(t,err?.message);
+      else if(t==='peer-unavailable')dropHost(conn);
+    });
+  });
+}
+
 function netUI(){
   const n=$('netS'),ok=role==='host'?guestSeen:hostSeen;
   const txt=!room?'Verbinde …':role==='host'?(guestSeen?'Blau ist verbunden':'Warte auf Mitspieler'):role==='guest'?(hostSeen?'Verbunden mit Rot':'Warte auf Rot'):role==='watch'?'Du schaust zu':'Verbinde …';
@@ -33,19 +281,59 @@ function resetNet(){
 }
 async function goOnline(c,creator){
   const my=++joinTry;
-  code=c;role=null;room=null;guestSeen=hostSeen=false;waitBack=false;resetNet();
+  if(room){room.leave().catch(()=>{});room=null}
+  code=c;role=null;guestSeen=hostSeen=false;waitBack=false;resetNet();
   if(location.hash!=='#spiel-'+c){try{location.hash='spiel-'+c}catch(e){}}
   score=[0,0];touches=[0,0];hud();state='wait';netUI();
   showOv('Verbinde …','Einen Moment, der Spielraum wird geöffnet.',null);
-  const ns=await getRoom();
+  if(typeof RTCPeerConnection==='undefined'){
+    showOv('Online geht hier nicht','Dein Browser unterstützt kein WebRTC für direkte Verbindungen.',null);
+    return;
+  }
+  try{await loadPeerJS()}catch(e){
+    if(my===joinTry)showOv('Keine Verbindung','Der Online-Modus braucht eine Internetverbindung. Prüfe deine Verbindung und versuch es noch einmal.','Nochmal versuchen',()=>goOnline(code,creator));
+    return;
+  }
   if(my!==joinTry)return;
-  if(!ns){showOv('Online geht hier nicht','Öffne das Spiel direkt auf claude.ai und melde dich an. Wer mitspielen will, braucht Zugriff auf dieses Artifact.',null);return}
-  let r;
-  try{r=await ns.join('klecks-'+c)}catch(e){if(my===joinTry)showOv('Kein Spielraum',`Der Raum ließ sich nicht öffnen (${String(e&&e.code||'Fehler')}). Versuch es gleich noch einmal.`,null);return}
+
+  let r=null;
+  try{
+    if(creator){
+      for(let tries=0;tries<3;tries++){
+        try{r=await openHostRoom(code);break}
+        catch(e){
+          if(e?.code==='unavailable-id'&&tries<2){
+            code=newCode();
+            try{location.hash='spiel-'+code}catch(err){}
+            netUI();
+          }else throw e;
+        }
+      }
+    }else{
+      try{r=await openGuestRoom(code)}
+      catch(e){
+        if(my!==joinTry)return;
+        if(e?.code==='peer-unavailable'){
+          try{r=await openHostRoom(code)}
+          catch(e2){
+            if(e2?.code==='unavailable-id')r=await openGuestRoom(code);
+            else throw e2;
+          }
+        }else throw e;
+      }
+    }
+  }catch(e){
+    if(my!==joinTry)return;
+    const msg=e?.code==='webrtc-timeout'
+      ?'Direkte Verbindung blockiert (WebRTC). In manchen Schul- oder Firmen-WLANs sind direkte Verbindungen gesperrt – im Heim-WLAN oder per Mobilfunk klappt es meist sofort.'
+      :`Der Raum ließ sich nicht öffnen (${String(e?.code||'Fehler')}). Versuch es gleich noch einmal.`;
+    showOv('Verbindung fehlgeschlagen',msg,'Nochmal versuchen',()=>goOnline(code,creator));
+    return;
+  }
   if(my!==joinTry){r.leave().catch(()=>{});return}
   room=r;
-  if(creator)becomeHost();
-  else{room.presence({role:'pending'}).catch(()=>{});guestOverlay();setTimeout(()=>{if(my===joinTry)decideRole()},1800)}
+  if(room.isHost)becomeHost();
+  else decideRole();
   netUI();
 }
 function others(){return room?room.peers().filter(p=>!p.sameTab&&p.presence&&typeof p.presence==='object'):[]}
@@ -54,7 +342,8 @@ function decideRole(){
   const o=others(),h=o.some(p=>p.presence.role==='host'),g=o.some(p=>p.presence.role==='guest');
   if(!h)becomeHost();
   else{
-    role=g?'watch':'guest';resetNet();
+    role=room.slot==='guest'||room.slot==='watch'?room.slot:(g?'watch':'guest');
+    resetNet();
     room.presence({role,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
     state='wait';hostSeen=true;P=mk(175,0);A=mk(625,1);guestOverlay();
   }
@@ -74,7 +363,7 @@ function leaveOnline(){
   if(hashCode()){try{location.hash=''}catch(e){}}
 }
 function hostOverlay(){
-  if(!guestSeen)showOv('Warte auf Mitspieler','Schick den Link unter dem Spielfeld an die Person, mit der du spielen willst. Sie braucht Zugriff auf dieses Artifact und muss angemeldet sein.','Link kopieren',copyLink);
+  if(!guestSeen)showOv('Warte auf Mitspieler','Schick den Link unter dem Spielfeld an die Person, mit der du spielen willst. Sobald sie ihn öffnet, geht es los.','Link kopieren',copyLink);
   else showOv('Blau ist da','Du spielst Rot auf der linken Seite. Es geht los, sobald du anpfeifst.','Anpfiff',newGame);
 }
 function guestOverlay(){
@@ -192,7 +481,11 @@ function netTick(ts){
     if(has!==guestSeen){guestSeen=has;onGuest(has);netUI()}
   }else{
     const has=o.some(p=>p.presence.role==='host');
-    if(has!==hostSeen){hostSeen=has;guestOverlay();netUI()}
+    if(has!==hostSeen){
+      hostSeen=has;
+      if(!has){lastQ.host=undefined;lastFxBy.host=undefined;reported=-1}
+      guestOverlay();netUI();
+    }
   }
   for(const who of['host','guest']){
     if(who===role)continue;
@@ -246,3 +539,5 @@ function onlineStep(){
   fxStep();
   if(role==='host'&&state==='dead'&&--pauseT<=0)afterPoint();
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='online'&&room&&role==='host')room.presence(payload()).catch(()=>{})});
+addEventListener('pagehide',()=>{if(room)room.leave().catch(()=>{})});

@@ -8,7 +8,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 
 - **Gegen KI**: drei Stufen (Leicht, Normal, Profi).
 - **Zu zweit**: beide an einer Tastatur.
-- **Online**: eins gegen eins über einen Einladungslink. Dieser Modus nutzt die Raum-Funktion von Claude-Artifacts und läuft daher nur, wenn das Spiel als Artifact auf claude.ai geöffnet ist (siehe `ART_URL` in `index.html`).
+- **Online**: eins gegen eins (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Läuft direkt auf GitHub Pages oder jedem anderen statischen Webhost.
 
 ## Steuerung
 

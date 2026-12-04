@@ -1,6 +1,5 @@
 /* Klecksball – Konstanten, Spielfeldmaße und gemeinsamer Spielzustand */
 
-const ART_URL='https://claude.ai/artifact/Gb7SPCVkPDZFGsPMZJhZM4';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 /* Einstellungen: Standardwerte hier, config.json im Spielordner überschreibt sie beim Start (siehe README).
    Geschwindigkeiten in Pixel pro Bild (60 Bilder pro Sekunde), Zeiten in Sekunden, Größen in Pixel */
