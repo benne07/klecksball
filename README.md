@@ -40,12 +40,56 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 | Feuerhand | jeder Schlag wird ein Feuerball | 6 s |
 | Schneckenschleim | bremst den Gegner auf 60 % | 6 s |
 
+## Einstellungen (config.json)
+
+In [config.json](config.json) stellst du Größen, Geschwindigkeiten, Regeln, Power-ups und die KI ein. Speichern, Seite neu laden, fertig. Fehlt ein Eintrag, gilt der Standardwert; ungültige oder unbekannte Einträge werden ignoriert und in der Browser-Konsole (F12) gemeldet.
+
+**Wichtig:** Der Browser lädt `config.json` nur, wenn das Spiel über einen Webserver läuft. Öffnest du `index.html` per Doppelklick, spielt es mit den Standardwerten. Einen kleinen Webserver startest du im Spielordner zum Beispiel so und öffnest dann http://localhost:8000:
+
+```
+python -m http.server 8000
+```
+
+Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bildern pro Sekunde), Zeiten in Sekunden, Größen in Pixel. Das Spielfeld ist 800 × 450 Pixel groß, das Netz steht in der Mitte.
+
+| Eintrag | Bedeutung | Standard |
+|---|---|---|
+| `ball.radius` | Größe des Balls | 22 |
+| `ball.gravity` | wie schnell der Ball fällt | 0.22 |
+| `ball.hitSpeed` | Tempo nach einem normalen Schlag | 9.8 |
+| `ball.maxSpeed` | Höchsttempo des Balls | 12.5 |
+| `ball.dashFactor` / `ball.dashMaxSpeed` | Schlag im Dash oder Doppelsprung: Faktor und Höchsttempo | 1.4 / 15.5 |
+| `ball.fireFactor` / `ball.fireMaxSpeed` | Feuerball: Faktor und Höchsttempo | 1.8 / 19.5 |
+| `player.radius` | Größe der Kleckse | 34 |
+| `player.runSpeed` | Lauftempo | 6 |
+| `player.gravity` | wie schnell die Kleckse fallen | 0.5 |
+| `player.jumpSpeed` / `player.doubleJumpSpeed` | Sprungkraft, Doppelsprung | 11.8 / 10.5 |
+| `player.dashSpeed` | Tempo im Dash | 13 |
+| `player.dashDuration` / `player.dashCooldown` | Länge eines Dashs, Pause bis zum nächsten (s) | 0.23 / 0.75 |
+| `net.height` | Netzhöhe | 150 |
+| `rules.pointsToWin` / `rules.winLead` | Punkte zum Sieg, nötiger Vorsprung | 15 / 2 |
+| `rules.maxTouches` | Berührungen pro Seite | 3 |
+| `powerUps.enabled` | Power-ups an oder aus | true |
+| `powerUps.firstAfter` | erstes Power-up nach … s | 6 |
+| `powerUps.intervalMin` / `intervalMax` | Abstand zwischen zwei Power-ups (s) | 8 / 13 |
+| `powerUps.maxOnField` | höchstens so viele gleichzeitig | 2 |
+| `powerUps.lifetime` | so lange schwebt eins, bevor es verschwindet (s) | 11 |
+| `powerUps.<name>.duration` | Wirkdauer von `turbo`, `jump`, `slow`, `fire` (s) | 8 / 8 / 6 / 6 |
+| `powerUps.<name>.factor` | Stärke von `turbo` (Tempo), `jump` (Sprung), `slow` (Bremse für den Gegner) | 1.4 / 1.15 / 0.6 |
+| `ai.<stufe>.speed` | Lauftempo der KI im Verhältnis zum Spieler (`leicht`, `normal`, `profi`) | 0.66 / 0.86 / 1 |
+| `ai.<stufe>.error` | wie weit die KI danebenliegt (Pixel) | 44 / 18 / 5 |
+| `ai.<stufe>.reaction` | Reaktionszeit in Bildern | 15 / 7 / 2 |
+| `ai.<stufe>.jumpChance` / `dashChance` / `fireChance` | Wahrscheinlichkeit für Sprung, Dash, Feuerball (0 bis 1) | |
+
+Ein paar Werte sind begrenzt, damit ein Tippfehler das Spiel nicht unspielbar macht (zum Beispiel Ballgröße 6 bis 60, Netzhöhe 20 bis 330). Im Online-Modus sollten beide Spieler dieselben Einstellungen haben, sonst laufen die beiden Browser auseinander.
+
 ## Aufbau
 
 ```
 index.html        Seite: Spielfeld, Knöpfe, Regeln
+config.json       Einstellungen
 css/style.css     Aussehen
-js/config.js      Konstanten, Spielfeldmaße, gemeinsamer Spielzustand
+js/config.js      Standardeinstellungen, Laden der config.json, gemeinsamer Spielzustand
 js/audio.js       Töne
 js/ui.js          Overlay, Punkteanzeige
 js/game.js        Spielablauf und Physik: Ballwechsel, Punkte, Kleckse, Ball
@@ -58,7 +102,7 @@ js/render.js      Zeichnen auf dem Canvas
 js/main.js        Hauptschleife, Moduswechsel, Start
 ```
 
-Die Skripte sind normale `<script>`-Dateien ohne Module. So läuft das Spiel auch, wenn man `index.html` direkt per Doppelklick öffnet. Sie teilen sich einen gemeinsamen Gültigkeitsbereich, deshalb ist die Reihenfolge der `<script>`-Tags in `index.html` wichtig: `config.js` zuerst, `main.js` zuletzt.
+Die Skripte sind normale `<script>`-Dateien ohne Module. So läuft das Spiel auch, wenn man `index.html` direkt per Doppelklick öffnet (dann mit den Standardeinstellungen). Sie teilen sich einen gemeinsamen Gültigkeitsbereich, deshalb ist die Reihenfolge der `<script>`-Tags in `index.html` wichtig: `config.js` zuerst, `main.js` zuletzt.
 
 ## Technik in Kürze
 

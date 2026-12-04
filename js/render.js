@@ -87,7 +87,7 @@ function drawBall(){
   if(ball.y<-BR){const x=Math.max(14,Math.min(W-14,ball.x));ctx.fillStyle='#0b3340';ctx.beginPath();ctx.moveTo(x,6);ctx.lineTo(x-9,20);ctx.lineTo(x+9,20);ctx.closePath();ctx.fill()}
 }
 function dots(){
-  for(let s=0;s<2;s++)for(let i=0;i<3;i++){
+  for(let s=0;s<2;s++)for(let i=0;i<CFG.rules.maxTouches;i++){
     const x=s?W-26-i*20:26+i*20;
     ctx.beginPath();ctx.arc(x,430,6.5,0,7);
     ctx.fillStyle=i<touches[s]?COL[s].c:'rgba(120,70,20,.22)';ctx.fill();

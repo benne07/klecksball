@@ -165,7 +165,7 @@ function onRemote(p,who){
   if(who==='host'&&role!=='host'&&p.g&&typeof p.g==='object')applyGame(p.g);
   if(Array.isArray(p.me)){
     g.x=at(p.me,0);g.y=at(p.me,1);g.vx=at(p.me,2);g.vy=at(p.me,3);b.sq=at(p.me,4);b.dash=at(p.me,5);b.dashDir=at(p.me,6)<0?-1:1;
-    for(let i=leadFrames();i>0;i--){g.x+=g.vx;g.vy=Math.min(g.vy+.5,20);g.y=Math.min(G-R,g.y+g.vy)}
+    for(let i=leadFrames();i>0;i--){g.x+=g.vx;g.vy=Math.min(g.vy+CFG.player.gravity,20);g.y=Math.min(G-R,g.y+g.vy)}
   }
   if(p.bl&&typeof p.bl==='object'){onBall(p.bl,from);if(from!==mySide())touches[from]=Math.max(0,Math.min(4,num(p.bl.tc)))}
   if(Array.isArray(p.fx)){
@@ -214,7 +214,7 @@ function onGuest(has){
 }
 /* Gegner-Klecks: letzte gemeldete Position mit Geschwindigkeit fortschreiben, weich nachziehen */
 function remoteBlobStep(b,g){
-  g.x+=g.vx;g.vy=Math.min(g.vy+.5,20);g.y=Math.min(G-R,g.y+g.vy);
+  g.x+=g.vx;g.vy=Math.min(g.vy+CFG.player.gravity,20);g.y=Math.min(G-R,g.y+g.vy);
   const lo=b.side?NX+NW+R:R,hi=b.side?W-R:NX-NW-R;g.x=Math.max(lo,Math.min(hi,g.x));
   if(Math.hypot(g.x-b.x,g.y-b.y)>160){b.x=g.x;b.y=g.y}else{b.x+=(g.x-b.x)*.5;b.y+=(g.y-b.y)*.5}
   b.onG=b.y>=G-R-.5;

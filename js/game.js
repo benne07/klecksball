@@ -25,7 +25,7 @@ function winText(w){
 }
 function afterPoint(){
   const w=score[0]>score[1]?0:1;
-  if(score[w]>=15&&score[w]-score[1-w]>=2){
+  if(score[w]>=CFG.rules.pointsToWin&&score[w]-score[1-w]>=CFG.rules.winLead){
     state='over';sfx(880,.6,'triangle',.22);
     const extra=mode==='ki'?` auf Stufe ${DIFF[diff].name}.`+(w===0&&diff!=='profi'?' Probier mal die nächste Stufe.':''):'.';
     showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
@@ -35,30 +35,31 @@ function touch(side){
   if(state!=='play')return;
   if(lastSide!==side){touches=[0,0];lastSide=side}
   touches[side]++;
-  if(touches[side]>3)scoreTo(1-side,'Vier Berührungen auf einer Seite');
+  if(touches[side]>CFG.rules.maxTouches){const n=numWord(CFG.rules.maxTouches+1);scoreTo(1-side,n[0].toUpperCase()+n.slice(1)+' Berührungen auf einer Seite')}
   else if(side===1)aiReroll();
 }
 
 /* Dash: kurzer Sprint, der den nächsten Ballkontakt verstärkt (in der Luft: Feuerball) */
 function startDash(b,dir){
   if(b.dashCd>0)return;
-  b.dash=14;b.dashDir=dir;b.dashCd=45;b.pw=20;b.pwLvl=0;b.pwDir=dir;
+  b.dash=sec(CFG.player.dashDuration);b.dashDir=dir;b.dashCd=sec(CFG.player.dashCooldown);b.pw=20;b.pwLvl=0;b.pwDir=dir;
   fx('dust',b.x,b.y+R);
 }
 function moveBlob(b,l,r,j,f=1){
-  const ef=(effOn(b.side,'turbo')?1.4:1)*(effOn(b.side,'slow')?.6:1),jf=effOn(b.side,'jump')?1.15:1;
-  const sp=6*f*ef;
+  const pc=CFG.player,pu=CFG.powerUps;
+  const ef=(effOn(b.side,'turbo')?pu.turbo.factor:1)*(effOn(b.side,'slow')?pu.slow.factor:1),jf=effOn(b.side,'jump')?pu.jump.factor:1;
+  const sp=pc.runSpeed*f*ef;
   if(b.dashCd>0)b.dashCd--;
   if(b.pw>0)b.pw--;
-  if(b.dash>0){b.vx=b.dashDir*13*ef;b.dash--}
+  if(b.dash>0){b.vx=b.dashDir*pc.dashSpeed*ef;b.dash--}
   else b.vx=(r?sp:0)-(l?sp:0);
-  if(j&&b.onG){b.vy=-11.8*jf;b.onG=false;b.dj=false}
+  if(j&&b.onG){b.vy=-pc.jumpSpeed*jf;b.onG=false;b.dj=false}
   else if(j&&!b.jHeld&&!b.onG&&!b.dj){
-    b.vy=-10.5*jf;b.dj=true;b.sq=-.6;fx('air',b.x,b.y+R*.9);
+    b.vy=-pc.doubleJumpSpeed*jf;b.dj=true;b.sq=-.6;fx('air',b.x,b.y+R*.9);
     if(b.pw<=0){b.pw=20;b.pwLvl=1;b.pwDir=b.side?-1:1}
   }
   b.jHeld=!!j;
-  b.vy+=.5;b.x+=b.vx;b.y+=b.vy;
+  b.vy+=pc.gravity;b.x+=b.vx;b.y+=b.vy;
   if(b.y>=G-R){if(!b.onG&&b.vy>3)b.sq=1;b.y=G-R;b.vy=0;b.onG=true;b.dj=false}
   const lo=b.side?NX+NW+R:R,hi=b.side?W-R:NX-NW-R;
   b.x=Math.max(lo,Math.min(hi,b.x));
@@ -74,7 +75,7 @@ function hitBlob(b){
   const pwr=hand?2:b.pw>0?(b.pwLvl||(b.onG?1:2)):0;
   if(pwr===0){ball.vx=nx*SPD+b.vx*.25;ball.vy=ny*SPD+Math.min(b.vy,0)*.15}
   else{
-    const dir=hand?(b.side?-1:1):b.pwDir||b.dashDir,S=SPD*(pwr===2?1.8:1.4);
+    const dir=hand?(b.side?-1:1):b.pwDir||b.dashDir,S=SPD*(pwr===2?CFG.ball.fireFactor:CFG.ball.dashFactor);
     const hx=pwr===2?dir:nx*.5+dir*.8,hy=pwr===2?(ball.y<NT-30?.15:-.35):Math.min(ny,-.3),l=Math.hypot(hx,hy);
     ball.vx=hx/l*S;ball.vy=hy/l*S;b.pw=0;
   }

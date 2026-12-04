@@ -19,8 +19,15 @@ function frame(ts){
 /* Modus */
 function intro(){
   state='intro';
-  if(mode==='local')showOv('Zu zweit','Rot spielt links mit A, D und W, Blau rechts mit den Pfeiltasten. Pro Seite höchstens drei Berührungen.','Anpfiff',newGame);
-  else showOv('Klecksball','Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die KI. Pro Seite höchstens drei Berührungen.','Anpfiff',newGame);
+  if(mode==='local')showOv('Zu zweit','Rot spielt links mit A, D und W, Blau rechts mit den Pfeiltasten. '+touchesText(),'Anpfiff',newGame);
+  else showOv('Klecksball','Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die KI. '+touchesText(),'Anpfiff',newGame);
+}
+/* Regeltext unter dem Spielfeld an die Einstellungen anpassen */
+function rulesUI(){
+  const r=CFG.rules;
+  $('rWin').textContent=`${r.pointsToWin} ${r.pointsToWin===1?'Punkt':'Punkte'}`;
+  $('rLead').textContent=`${r.winLead} ${r.winLead===1?'Punkt':'Punkten'}`;
+  $('rPu').hidden=!CFG.powerUps.enabled;
 }
 function setMode(m,user){
   if(mode==='online'&&m!=='online')leaveOnline();
@@ -38,6 +45,8 @@ function setMode(m,user){
 /* Start, mit Spielstand-Übernahme bei neuer Version */
 window.claude?.hot?.snapshot?.(()=>({score,diff,server,mode:mode==='online'?'ki':mode}));
 function start(d){
+  P=mk(150,0);A=mk(640,1);P.y=G-R-55;P.onG=false;tgt.P.y=tgt.A.y=G-R;
+  resetPU();rulesUI();
   if(d&&DIFF[d.diff])diff=d.diff;
   if(d&&(d.mode==='ki'||d.mode==='local'))mode=d.mode;
   setDiff(diff);
@@ -52,4 +61,4 @@ function start(d){
   }
   requestAnimationFrame(frame);
 }
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+loadConfig().then(()=>{window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{})});

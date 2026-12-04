@@ -2,9 +2,68 @@
 
 const ART_URL='https://claude.ai/artifact/Gb7SPCVkPDZFGsPMZJhZM4';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
-const W=800,H=450,G=400,NX=400,NT=250,NW=5,R=34,BR=22,HITY=G-R-(R+BR),STEP=1000/60;
-const GRAV=.22,SPD=9.8,AIR=89,MAXS=[12.5,15.5,19.5];
-const DIFF={leicht:{spd:.66,err:44,react:15,jump:.15,dash:0,fire:0,name:'Leicht'},normal:{spd:.86,err:18,react:7,jump:.5,dash:.35,fire:.25,name:'Normal'},profi:{spd:1,err:5,react:2,jump:.9,dash:.7,fire:.55,name:'Profi'}};
+/* Einstellungen: Standardwerte hier, config.json im Spielordner überschreibt sie beim Start (siehe README).
+   Geschwindigkeiten in Pixel pro Bild (60 Bilder pro Sekunde), Zeiten in Sekunden, Größen in Pixel */
+const CFG_DEFAULT={
+  ball:{radius:22,gravity:.22,hitSpeed:9.8,maxSpeed:12.5,dashFactor:1.4,dashMaxSpeed:15.5,fireFactor:1.8,fireMaxSpeed:19.5},
+  player:{radius:34,runSpeed:6,gravity:.5,jumpSpeed:11.8,doubleJumpSpeed:10.5,dashSpeed:13,dashDuration:.23,dashCooldown:.75},
+  net:{height:150},
+  rules:{pointsToWin:15,winLead:2,maxTouches:3},
+  powerUps:{enabled:true,firstAfter:6,intervalMin:8,intervalMax:13,maxOnField:2,lifetime:11,
+    turbo:{duration:8,factor:1.4},jump:{duration:8,factor:1.15},slow:{duration:6,factor:.6},fire:{duration:6}},
+  ai:{
+    leicht:{speed:.66,error:44,reaction:15,jumpChance:.15,dashChance:0,fireChance:0},
+    normal:{speed:.86,error:18,reaction:7,jumpChance:.5,dashChance:.35,fireChance:.25},
+    profi:{speed:1,error:5,reaction:2,jumpChance:.9,dashChance:.7,fireChance:.55}},
+};
+/* Grenzen, damit ein Tippfehler in config.json das Spiel nicht unspielbar macht */
+const CFG_LIMITS={'ball.radius':[6,60],'player.radius':[12,70],'net.height':[20,330],'rules.pointsToWin':[1,99],'rules.winLead':[1,10],'rules.maxTouches':[1,10],
+  'powerUps.maxOnField':[0,6],'powerUps.intervalMin':[1,120],'powerUps.intervalMax':[1,120],'powerUps.lifetime':[1,120]};
+const W=800,H=450,G=400,NX=400,NW=5,STEP=1000/60,FPS=60,AIR=89;
+let CFG,NT,R,BR,HITY,GRAV,SPD,MAXS;
+const DIFF={};
+const sec=s=>Math.max(1,Math.round(s*FPS));
+function mergeCfg(def,user,path,warn){
+  const ok=user&&typeof user==='object'&&!Array.isArray(user),u=ok?user:{},out={};
+  if(user!==undefined&&!ok)warn.push(path.slice(0,-1)+' (kein Objekt)');
+  for(const k in def){
+    const d=def[k],v=u[k],p=path+k;
+    if(d&&typeof d==='object')out[k]=mergeCfg(d,v,p+'.',warn);
+    else if(v===undefined)out[k]=d;
+    else if(typeof v!==typeof d||typeof v==='number'&&!(Number.isFinite(v)&&v>=0)){warn.push(p);out[k]=d}
+    else{const l=CFG_LIMITS[p];out[k]=l?Math.min(l[1],Math.max(l[0],v)):v;if(out[k]!==v)warn.push(`${p} (auf ${out[k]} begrenzt)`)}
+  }
+  for(const k in u)if(!(k in def)&&!k.startsWith('_'))warn.push(path+k+' (unbekannt)');
+  return out;
+}
+function applyConfig(c){
+  c.rules.pointsToWin=Math.round(c.rules.pointsToWin);c.rules.winLead=Math.round(c.rules.winLead);
+  c.rules.maxTouches=Math.round(c.rules.maxTouches);c.powerUps.maxOnField=Math.round(c.powerUps.maxOnField);
+  if(c.powerUps.intervalMax<c.powerUps.intervalMin)c.powerUps.intervalMax=c.powerUps.intervalMin;
+  CFG=c;R=c.player.radius;BR=c.ball.radius;NT=G-c.net.height;HITY=G-R-(R+BR);
+  GRAV=c.ball.gravity;SPD=c.ball.hitSpeed;MAXS=[c.ball.maxSpeed,c.ball.dashMaxSpeed,c.ball.fireMaxSpeed];
+  const names={leicht:'Leicht',normal:'Normal',profi:'Profi'};
+  for(const k in names){const a=c.ai[k];DIFF[k]={spd:a.speed,err:a.error,react:a.reaction,jump:a.jumpChance,dash:a.dashChance,fire:a.fireChance,name:names[k]}}
+}
+applyConfig(mergeCfg(CFG_DEFAULT,{},'',[]));
+/* config.json laden. Das klappt nur über einen Webserver; eine direkt geöffnete Datei darf der Browser nicht nachladen */
+async function loadConfig(){
+  let user;
+  try{
+    const r=await fetch('config.json',{cache:'no-store'});
+    if(!r.ok){if(r.status!==404)console.warn(`config.json: HTTP ${r.status}, es gelten die Standardwerte.`);return}
+    user=await r.json();
+  }catch(e){
+    console.warn('config.json ließ sich nicht laden, es gelten die Standardwerte.',location.protocol==='file:'?'Die Seite ist direkt als Datei geöffnet; starte sie über einen lokalen Webserver (siehe README).':String(e));
+    return;
+  }
+  const warn=[];
+  applyConfig(mergeCfg(CFG_DEFAULT,user,'',warn));
+  if(warn.length)console.warn('config.json: Diese Einträge wurden ignoriert oder angepasst:',warn.join(', '));
+}
+const WORDS=['null','eine','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf'];
+const numWord=n=>WORDS[n]||String(n);
+const touchesText=()=>`Pro Seite höchstens ${CFG.rules.maxTouches===1?'eine Berührung':numWord(CFG.rules.maxTouches)+' Berührungen'}.`;
 const COL=[{c:'#ff6150',l:'#ffc0b2',d:'#c7362a'},{c:'#6f7bff',l:'#d0d4ff',d:'#3b43c4'}];
 const RB=['Rot','Blau'],STATES=['wait','intro','play','dead','paused','over'];
 const mk=(x,side)=>({x,y:G-R,vx:0,vy:0,side,sq:0,onG:true,dash:0,dashDir:side?-1:1,dashCd:0,pw:0,trail:[]});

@@ -1,0 +1,47 @@
+{
+  "ball": {
+    "radius": 22,
+    "gravity": 0.22,
+    "hitSpeed": 9.8,
+    "maxSpeed": 12.5,
+    "dashFactor": 1.4,
+    "dashMaxSpeed": 15.5,
+    "fireFactor": 1.8,
+    "fireMaxSpeed": 19.5
+  },
+  "player": {
+    "radius": 34,
+    "runSpeed": 6,
+    "gravity": 0.5,
+    "jumpSpeed": 11.8,
+    "doubleJumpSpeed": 10.5,
+    "dashSpeed": 13,
+    "dashDuration": 0.23,
+    "dashCooldown": 0.75
+  },
+  "net": {
+    "height": 150
+  },
+  "rules": {
+    "pointsToWin": 15,
+    "winLead": 2,
+    "maxTouches": 3
+  },
+  "powerUps": {
+    "enabled": true,
+    "firstAfter": 6,
+    "intervalMin": 8,
+    "intervalMax": 13,
+    "maxOnField": 2,
+    "lifetime": 11,
+    "turbo": { "duration": 8, "factor": 1.4 },
+    "jump": { "duration": 8, "factor": 1.15 },
+    "slow": { "duration": 6, "factor": 0.6 },
+    "fire": { "duration": 6 }
+  },
+  "ai": {
+    "leicht": { "speed": 0.66, "error": 44, "reaction": 15, "jumpChance": 0.15, "dashChance": 0, "fireChance": 0 },
+    "normal": { "speed": 0.86, "error": 18, "reaction": 7, "jumpChance": 0.5, "dashChance": 0.35, "fireChance": 0.25 },
+    "profi": { "speed": 1, "error": 5, "reaction": 2, "jumpChance": 0.9, "dashChance": 0.7, "fireChance": 0.55 }
+  }
+}
