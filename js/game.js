@@ -2,18 +2,22 @@
 
 /* Spielablauf */
 function aiReroll(){const d=DIFF[diff];ai.err=(Math.random()*2-1)*d.err;ai.wantJump=Math.random()<d.jump;ai.dashFar=Math.random()<d.dash;ai.fire=Math.random()<d.fire}
+function resetBlobs4(){
+  B4=[mk(120,0,0),mk(275,0,1),mk(680,1,2),mk(525,1,3)];
+  if(typeof tgt4!=='undefined')for(let i=0;i<4;i++){tgt4[i].x=B4[i].x;tgt4[i].y=B4[i].y;tgt4[i].vx=tgt4[i].vy=0}
+}
 function resetRally(){
-  P=mk(175,0);A=mk(625,1);
+  P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
   ball=newBall(server?600:200,230,0,0,true,0);
-  touches=[0,0];lastSide=-1;cool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
-  ai.serveT=45;ai.t=0;aiReroll();state='play';
-  if(mode==='online'){rally++;ballOwner=server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;sendNow=true}
+  touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
+  ai.serveT=45;ai.t=0;aiReroll();aiReroll4();state='play';
+  if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;sendNow=true}
 }
 function newGame(){
   if(mode==='online'&&(role!=='host'||!guestSeen))return;
   score=[0,0];server=0;hud();resetPU();resetRally();hideOv();
 }
-const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):`Punkt für ${RB[w]}!`;
+const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
 function point(w,why){
   score[w]++;server=w;state='dead';pauseT=85;hud(w);
   msg.w=w;msg.b=why;msg.t=85;
@@ -21,7 +25,8 @@ function point(w,why){
 }
 function winText(w){
   if(mode==='ki')return w===0?'Gewonnen!':'Die KI gewinnt';
-  return `${RB[w]} gewinnt!`;
+  if(is2v2())return`Team ${RB[w]} gewinnt!`;
+  return`${RB[w]} gewinnt!`;
 }
 function afterPoint(){
   const w=score[0]>score[1]?0:1;
@@ -36,6 +41,7 @@ function touch(side){
   if(lastSide!==side){touches=[0,0];lastSide=side}
   touches[side]++;
   if(touches[side]>CFG.rules.maxTouches){const n=numWord(CFG.rules.maxTouches+1);scoreTo(1-side,n[0].toUpperCase()+n.slice(1)+' Berührungen auf einer Seite')}
+  else if(is2v2())aiReroll4();
   else if(side===1)aiReroll();
 }
 
@@ -66,23 +72,27 @@ function moveBlob(b,l,r,j,f=1){
   b.x=Math.max(lo,Math.min(hi,b.x));
   b.sq*=.84;
 }
-function hitBlob(b){
+function hitBlob(b,idx=b.side,predictOnly=false){
   const dx=ball.x-b.x,dy=ball.y-b.y,d=Math.hypot(dx,dy),m=R+BR;
-  if(d>=m||d===0)return;
+  if(d>=m||d===0)return false;
   const nx=dx/d,ny=dy/d;
   ball.x=b.x+nx*m;ball.y=b.y+ny*m;
-  if(cool[b.side]>0&&ball.power>0){cool[b.side]=12;return}
+  if(cool[idx]>0&&ball.power>0){cool[idx]=12;return false}
+  if(!predictOnly&&is2v2()&&sideCool[b.side]>0){cool[idx]=6;return false}
   const hand=effOn(b.side,'fire')&&!(b.pw>0);
   const pwr=hand?2:b.pw>0?(b.pwLvl||(b.onG?1:2)):0;
   if(pwr===0){ball.vx=nx*SPD+b.vx*.25;ball.vy=ny*SPD+Math.min(b.vy,0)*.15}
   else{
     const dir=hand?(b.side?-1:1):b.pwDir||b.dashDir,S=SPD*(pwr===2?CFG.ball.fireFactor:CFG.ball.dashFactor);
     const hx=pwr===2?dir:nx*.5+dir*.8,hy=pwr===2?(ball.y<NT-30?.15:-.35):Math.min(ny,-.3),l=Math.hypot(hx,hy);
-    ball.vx=hx/l*S;ball.vy=hy/l*S;b.pw=0;
+    ball.vx=hx/l*S;ball.vy=hy/l*S;if(!predictOnly)b.pw=0;
   }
-  ball.power=pwr;ball.held=false;ball.h=(ball.h||0)+1;ball.lt=b.side;
-  if(cool[b.side]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);touch(b.side)}
-  cool[b.side]=12;b.sq=Math.max(b.sq,.5);
+  ball.power=pwr;ball.held=false;b.sq=Math.max(b.sq,.5);
+  if(predictOnly){cool[idx]=12;sendNow=true;return true}
+  ball.h=(ball.h||0)+1;ball.lt=b.side;
+  if(cool[idx]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);touch(b.side);if(is2v2()&&role==='host')sendNow=true}
+  cool[idx]=12;sideCool[b.side]=5;
+  return true;
 }
 function walls(o){
   if(o.x<BR){o.x=BR;o.vx=Math.abs(o.vx)}

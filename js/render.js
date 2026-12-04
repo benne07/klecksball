@@ -48,12 +48,12 @@ function blobPath(){
   ctx.quadraticCurveTo(0,R*.14,-R,0);ctx.closePath();
 }
 function blobTrail(b){
-  const n=b.trail.length;
-  for(let i=0;i<n;i++){const p=b.trail[i];ctx.save();ctx.globalAlpha=.1+.22*i/n;ctx.translate(p.x,p.y+R);blobPath();ctx.fillStyle=COL[b.side].l;ctx.fill();ctx.restore()}
+  const n=b.trail.length,c=BLOB_COL[b.col]||COL[b.side];
+  for(let i=0;i<n;i++){const p=b.trail[i];ctx.save();ctx.globalAlpha=.1+.22*i/n;ctx.translate(p.x,p.y+R);blobPath();ctx.fillStyle=c.l;ctx.fill();ctx.restore()}
   if(b.dash>0){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=3;for(let i=0;i<3;i++){const y=b.y-R*.6+i*18,x=b.x-b.dashDir*(R+10);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-b.dashDir*(26+i*8),y);ctx.stroke()}}
 }
 function blob(b){
-  const c=COL[b.side],sx=1+b.sq*.16,sy=1-b.sq*.16;
+  const c=BLOB_COL[b.col]||COL[b.side],sx=1+b.sq*.16,sy=1-b.sq*.16;
   ctx.save();ctx.translate(b.x,b.y+R);ctx.scale(sx,sy);
   blobPath();
   const g=ctx.createRadialGradient(-R*.35,-R*1.55,3,0,-R*.9,R*1.7);
@@ -61,6 +61,18 @@ function blob(b){
   ctx.fillStyle=g;ctx.fill();
   ctx.lineWidth=2;ctx.strokeStyle='rgba(7,37,48,.35)';ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(-R*.45,-R*1.55,5,10,.5,0,7);ctx.fill();
+  if(c.band){
+    const tail=b.side?1:-1;
+    ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-R*.64,-R*1.74);ctx.quadraticCurveTo(0,-R*1.86,R*.64,-R*1.74);
+    ctx.strokeStyle='#14141a';ctx.lineWidth=7;ctx.stroke();
+    ctx.strokeStyle='#fff';ctx.lineWidth=4.2;ctx.stroke();
+    for(const dy of[-2,3]){
+      ctx.beginPath();ctx.moveTo(tail*R*.62,-R*1.74);ctx.lineTo(tail*R*.9,-R*1.74+dy);
+      ctx.strokeStyle='#14141a';ctx.lineWidth=4.5;ctx.stroke();
+      ctx.strokeStyle='#fff';ctx.lineWidth=2.4;ctx.stroke();
+    }
+  }
   const face=b.side?-5:5,ex=ball.x-b.x,ey=ball.y-(b.y-R*.5),ed=Math.hypot(ex,ey)||1;
   for(const o of[-10,10]){
     ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(face+o,-R*1.4,7,9,0,0,7);ctx.fill();
@@ -133,6 +145,24 @@ function drawRings(){
     ctx.beginPath();ctx.ellipse(r.x,G,24+p*190,6+p*46,0,0,7);ctx.stroke();
   }
 }
+function drawTag(b,idx){
+  const me=idx===myBlobIdx(),bot=!occ[idx];
+  if(!me&&!bot)return;
+  const hasEff=eff[b.side]?.some(v=>v>0),y=b.y-R*1.2-(hasEff?48:18);
+  ctx.save();ctx.translate(b.x,y);ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='800 11px Nunito, sans-serif';
+  if(me){
+    ctx.fillStyle='#ffd65a';ctx.strokeStyle='#072530';ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(-14,-10,28,16,7);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-4,6);ctx.lineTo(4,6);ctx.lineTo(0,11);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#0b3340';ctx.fillText('DU',0,-1.5);
+  }else{
+    ctx.fillStyle='rgba(7,37,48,.78)';ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.roundRect(-12,-9,24,15,6);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#d9eef5';ctx.fillText('KI',0,-1);
+  }
+  ctx.restore();
+}
 function draw(){
   fit();
   ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
@@ -140,8 +170,18 @@ function draw(){
   scene();
   for(const s of scorch){ctx.fillStyle=`rgba(45,25,12,${.5*(1-s.t/s.m)})`;ctx.beginPath();ctx.ellipse(s.x,G+6,54,9,0,0,7);ctx.fill()}
   const bx=ball.x,by=ball.y;ball.x+=ballOff.x;ball.y+=ballOff.y;
-  shadow(P.x,G-R-P.y,R*.95);shadow(A.x,G-R-A.y,R*.95);shadow(ball.x,G-BR-ball.y,BR*1.1);
-  net();drawPU();blobTrail(P);blobTrail(A);blob(P);blob(A);drawParts();drawEff(P);drawEff(A);drawBall();
+  const blobs=activeBlobs(),mi=is2v2()?myBlobIdx():-1;
+  const order=blobs.map((b,i)=>({b,i}));
+  if(mi>=0){const k=order.findIndex(o=>o.i===mi);if(k>=0)order.push(order.splice(k,1)[0])}
+  for(const b of blobs)shadow(b.x,G-R-b.y,R*.95);
+  shadow(ball.x,G-BR-ball.y,BR*1.1);
+  net();drawPU();
+  for(const{b}of order)blobTrail(b);
+  for(const{b}of order)blob(b);
+  drawParts();
+  for(const{b}of order)drawEff(b);
+  drawBall();
+  if(is2v2())for(const{b,i}of order)drawTag(b,i);
   ball.x=bx;ball.y=by;
   drawRings();dots();banner();
   for(const b of bursts)drawBurst(b);

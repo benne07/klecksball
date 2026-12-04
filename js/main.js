@@ -38,10 +38,10 @@ function setMode(m,user){
   if(mode==='online'&&m!=='online')leaveOnline();
   mode=m;
   for(const b of document.querySelectorAll('[data-m]'))b.setAttribute('aria-pressed',b.dataset.m===m);
-  $('diffSeg').hidden=m!=='ki';$('keysA').hidden=m==='local';$('keysB').hidden=m!=='local';
+  $('diffSeg').hidden=m!=='ki';$('onlineSeg').hidden=m!=='online';$('keysA').hidden=m==='local';$('keysB').hidden=m!=='local';
   $('grp2').hidden=m!=='local';$('pad').classList.toggle('two',m==='local');$('net').hidden=m!=='online';
   $('bNew').disabled=$('bPause').disabled=false;
-  names();
+  syncFmtUI();netUI();
   if(m!=='online'){try{localStorage.setItem('klecks-mode',m)}catch(e){}}
   if(m==='online'){if(user)goOnline(newCode(),true);return}
   if(user){score=[0,0];server=0;hud();intro()}
@@ -51,9 +51,9 @@ function setMode(m,user){
 function start(){
   P=mk(150,0);A=mk(640,1);P.y=G-R-55;P.onG=false;tgt.P.y=tgt.A.y=G-R;
   resetPU();rulesUI();keysUI();
-  setDiff(diff);
-  const c=hashCode();
-  if(c){setMode('online',false);goOnline(c,false)}
+  setDiff(diff);syncFmtUI();
+  const h=parseHash();
+  if(h){setOnlineFmt(h.fmt,false);setMode('online',false);goOnline(h.code,false)}
   else{setMode(mode,false);intro()}
   requestAnimationFrame(frame);
 }

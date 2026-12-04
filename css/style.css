@@ -41,14 +41,25 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btn{background:var(--deep);border:2px solid var(--rim)}
 .btn:disabled{opacity:.45;cursor:default}
-.btn:hover:not(:disabled),.seg button:hover{filter:brightness(1.2)}
+.seg button:disabled{opacity:.45;cursor:default}
+.btn:hover:not(:disabled),.seg button:hover:not(:disabled){filter:brightness(1.2)}
 .keys{color:var(--muted);font-size:14px;margin:0}
 kbd{font:800 13px/1 Nunito,sans-serif;background:var(--deep);border:1px solid var(--rim);border-bottom-width:3px;border-radius:6px;padding:3px 6px;color:var(--ink)}
 .net{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--deep);border:2px solid var(--rim);border-radius:14px;padding:8px 12px}
 .net span{font-weight:800;white-space:nowrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0a33a;margin-right:6px}
 .dot.ok{background:#3fd08a}
-.net input{flex:1 1 260px;min-height:44px;font:600 16px Nunito,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--rim);border-radius:10px;padding:0 10px}
+.net input{flex:1 1 220px;min-height:44px;font:600 16px Nunito,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--rim);border-radius:10px;padding:0 10px}
+.slots{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.slots[hidden],.btn[hidden]{display:none}
+.slot{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:var(--bg);border:1.5px solid var(--rim);font:700 13px/1.2 Nunito,sans-serif;color:var(--ink);white-space:nowrap}
+.slot.me{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun)}
+.slot.bot{border-style:dashed;color:var(--muted)}
+.sdot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.slot.c0 .sdot{background:#ff6150}
+.slot.c1 .sdot{background:#ff8847}
+.slot.c2 .sdot{background:#6f7bff}
+.slot.c3 .sdot{background:#33b8e8}
 .pad{display:none;gap:16px;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 .grp{display:grid;gap:8px;grid-template-columns:1fr 1fr 1.4fr}
 .pad button{min-height:68px;border-radius:18px;background:var(--deep);border:2px solid var(--rim);color:var(--ink);font:400 26px/1 'Lilita One',Impact,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}

@@ -1,7 +1,7 @@
 /* Klecksball – Online-Modus direkt im Browser über WebRTC (PeerJS) */
 
-/* Online: Jeder Browser rechnet seinen eigenen Klecks sofort selbst. Den Ball rechnet, auf wessen Seite er gerade ist;
-   fliegt er übers Netz, wechselt die Ball-Hoheit. Rot führt Spielstand, Aufschlag und Pause. */
+/* Online: Jeder Browser rechnet seinen eigenen Klecks sofort selbst.
+   Im 1v1 rechnet den Ball, auf wessen Seite er gerade ist; im 2v2 führt Rot 1 den Ball für alle und füllt freie Plätze per KI. */
 const PEER_PREFIX='klecksball-v1-';
 const SITE_URL='https://benne07.github.io/klecksball/';
 const PEER_URLS=[
@@ -17,19 +17,27 @@ const PEER_OPTS={
     ]
   }
 };
+const VALID_SLOTS=new Set(['guest','watch','r2','b1','b2']);
 let peerLibPromise=null;
 let room=null,role=null,code='',guestSeen=false,hostSeen=false,seq=0,lastSend=0,waitBack=false,joinTry=0,sendNow=false;
 let ballOwner=0,ballK=0,lastH=-1,rally=0,seenRally=-1,reported=-1,prN=0,prLast=null,hostPrSeen=null,lastQ={},lastFxBy={};
+let predLockUntil=0,predHitH=-1;
 const ballOff={x:0,y:0};
 /* Laufzeitmessung: jeder sendet seine Uhrzeit mit und spiegelt die zuletzt empfangene zurück */
-let rttEst=0,lastRemTs={},lastRemRecv={};
-const leadFrames=()=>Math.min(30,Math.round(rttEst/2/STEP));
+let rttEst=0,rttBy={},lastRemTs={},lastRemRecv={};
+const leadFrames=who=>{const r=who&&rttBy[who]!=null?rttBy[who]:rttEst;return Math.min(30,Math.round(r/2/STEP))};
 const tgt={P:{x:175,y:G-R,vx:0,vy:0},A:{x:625,y:G-R,vx:0,vy:0}};
-const mySide=()=>role==='host'?0:role==='guest'?1:-1;
-const ownBall=()=>mode!=='online'||ballOwner===mySide();
-const link=()=>(location.protocol==='file:'?SITE_URL:location.href.split('#')[0])+'#spiel-'+code;
+const tgt4=START_X4.map(x=>({x,y:G-R,vx:0,vy:0}));
+const mySide=()=>role==='host'||role==='r2'?0:role==='guest'||role==='b1'||role==='b2'?1:-1;
+const myBlobIdx=()=>is2v2()?({host:0,r2:1,b1:2,b2:3}[role]??-1):(role==='host'?0:role==='guest'?1:-1);
+const myBlob=()=>{const i=myBlobIdx();return i>=0?activeBlobs()[i]:null};
+const ownBall=()=>mode!=='online'||(is2v2()?role==='host':ballOwner===mySide());
+const canSwap=()=>is2v2()&&(state==='wait'||state==='over');
+const parseHash=()=>{const m=/^#spiel(2?)-([a-z0-9]{6})$/.exec(location.hash||'');return m?{code:m[2],fmt:m[1]==='2'?'2v2':'1v1'}:null};
+const hashStr=(c,f=onlineFmt)=>`#spiel${f==='2v2'?'2':''}-${c}`;
+const link=()=>(location.protocol==='file:'?SITE_URL:location.href.split('#')[0])+hashStr(code);
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('');
-const hashCode=()=>{const m=/^#spiel-([a-z0-9]{6})$/.exec(location.hash||'');return m?m[1]:''};
+const hashCode=()=>parseHash()?.code||'';
 
 function loadPeerJS(){
   if(typeof Peer!=='undefined')return Promise.resolve();
@@ -55,12 +63,21 @@ function loadPeerJS(){
 
 function peerError(code,msg){const e=new Error(msg||code);e.code=code;return e}
 
-/* Host-Raum: reserviert die Raum-ID bei PeerJS und verteilt Zustände an Blau und eventuelle Zuschauer */
-function openHostRoom(roomCode){
+/* Host-Raum: reserviert die Raum-ID bei PeerJS und verteilt Zustände an Mitspieler und Zuschauer */
+function openHostRoom(roomCode,initFmt='1v1'){
   return new Promise((resolve,reject)=>{
     const peer=new Peer(PEER_PREFIX+roomCode,PEER_OPTS);
-    let opened=false,closed=false,myPresence=null,lastSentAt=0,guestPeerId=null;
+    let opened=false,closed=false,myPresence=null,lastSentAt=0,curFmt=initFmt==='2v2'?'2v2':'1v1';
+    let slotPeer={};
     const clients=new Map();
+    const slotOrder=()=>curFmt==='2v2'?['b1','r2','b2']:['guest'];
+    const assignSlot=pid=>{for(const s of slotOrder())if(!slotPeer[s]){slotPeer[s]=pid;return s}return'watch'};
+    const buildSnap=excludePid=>{
+      const snap=[];
+      if(myPresence)snap.push({peer:peer.id,p:myPresence});
+      for(const [pid,o]of clients)if(pid!==excludePid&&o.presence)snap.push({peer:pid,p:o.presence});
+      return snap;
+    };
     const timer=setTimeout(()=>{
       if(opened)return;
       closed=true;clearInterval(hbTimer);try{peer.destroy()}catch(e){}
@@ -71,10 +88,11 @@ function openHostRoom(roomCode){
       const entry=clients.get(pid);
       if(!entry)return;
       clients.delete(pid);
-      if(guestPeerId===pid){
-        guestPeerId=null;
+      const freed=entry.slot;
+      if(freed&&freed!=='watch'&&slotPeer[freed]===pid){
+        delete slotPeer[freed];
         for(const [npid,ne]of clients){
-          if(ne.conn.open){guestPeerId=npid;try{ne.conn.send({slot:'guest'})}catch(e){}break}
+          if(ne.slot==='watch'&&ne.conn.open){ne.slot=freed;slotPeer[freed]=npid;try{ne.conn.send({slot:freed,fmt:curFmt})}catch(e){}break}
         }
       }
       for(const [,o]of clients)if(o.conn.open)try{o.conn.send({bye:pid})}catch(e){}
@@ -96,6 +114,36 @@ function openHostRoom(roomCode){
       resolve({
         isHost:true,
         slot:'host',
+        get fmt(){return curFmt},
+        setFmt(newFmt){
+          curFmt=newFmt==='2v2'?'2v2':'1v1';
+          slotPeer={};
+          for(const [pid,e]of clients){
+            e.slot=e.conn.open?assignSlot(pid):'watch';
+            e.presence=null;
+          }
+          for(const [pid,e]of clients)if(e.conn.open){
+            for(const [opid,oe]of clients)if(opid!==pid&&oe.conn.open)try{oe.conn.send({bye:pid})}catch(err){}
+            try{e.conn.send({slot:e.slot,fmt:curFmt})}catch(err){}
+          }
+        },
+        rotateTeams(){
+          if(curFmt!=='2v2'||!canSwap())return;
+          const ring=['r2','b1','b2'],prev={r2:slotPeer.r2,b1:slotPeer.b1,b2:slotPeer.b2};
+          slotPeer={};
+          for(let i=0;i<3;i++){
+            const pid=prev[ring[i]];
+            if(!pid)continue;
+            const ns=ring[(i+1)%3];
+            slotPeer[ns]=pid;
+            const e=clients.get(pid);
+            if(e){e.slot=ns;e.presence=null}
+          }
+          for(const [pid,e]of clients)if(e.conn.open){
+            for(const [opid,oe]of clients)if(opid!==pid&&oe.conn.open)try{oe.conn.send({bye:pid})}catch(err){}
+            try{e.conn.send({slot:e.slot,fmt:curFmt})}catch(err){}
+          }
+        },
         peers(){
           const list=[{peer:peer.id,sameTab:true,presence:myPresence}];
           for(const [pid,e]of clients)list.push({peer:pid,sameTab:false,presence:e.presence});
@@ -111,7 +159,7 @@ function openHostRoom(roomCode){
           if(closed)return Promise.resolve();
           closed=true;clearTimeout(timer);clearInterval(hbTimer);
           for(const [,e]of clients)try{e.conn.close()}catch(err){}
-          clients.clear();
+          clients.clear();slotPeer={};
           try{peer.destroy()}catch(err){}
           return Promise.resolve();
         }
@@ -120,27 +168,38 @@ function openHostRoom(roomCode){
 
     peer.on('connection',conn=>{
       if(closed){try{conn.close()}catch(e){}return}
-      const entry={conn,presence:null,lastSeen:performance.now()};
+      const entry={conn,presence:null,slot:'watch',lastSeen:performance.now()};
       const onOpen=()=>{
         if(closed||clients.has(conn.peer))return;
-        const ge=guestPeerId?clients.get(guestPeerId):null;
-        if(guestPeerId&&(!ge||!ge.conn.open||performance.now()-ge.lastSeen>3500)){
-          try{ge?.conn.close()}catch(e){}
-          dropClient(guestPeerId);
+        for(const s of slotOrder()){
+          const sp=slotPeer[s],se=sp?clients.get(sp):null;
+          if(sp&&(!se||!se.conn.open||performance.now()-se.lastSeen>3500)){
+            try{se?.conn.close()}catch(e){}
+            dropClient(sp);
+          }
         }
+        const slot=assignSlot(conn.peer);
+        entry.slot=slot;
         clients.set(conn.peer,entry);
-        if(!guestPeerId)guestPeerId=conn.peer;
-        const slot=conn.peer===guestPeerId?'guest':'watch';
-        const snap=[];
-        if(myPresence)snap.push({peer:peer.id,p:myPresence});
-        for(const [pid,o]of clients)if(pid!==conn.peer&&o.presence)snap.push({peer:pid,p:o.presence});
-        try{conn.send({snap,slot})}catch(e){}
+        try{conn.send({snap:buildSnap(conn.peer),slot,fmt:curFmt})}catch(e){}
       };
       conn.on('open',onOpen);
       conn.on('data',d=>{
         if(closed||!d||typeof d!=='object')return;
         entry.lastSeen=performance.now();
+        if(d.swap&&canSwap()&&curFmt==='2v2'){
+          const cand=entry.slot==='r2'?['b1','b2']:entry.slot==='watch'?['b1','r2','b2']:['r2'];
+          const ns=cand.find(s=>!slotPeer[s]);
+          if(ns){
+            if(entry.slot&&entry.slot!=='watch')delete slotPeer[entry.slot];
+            entry.slot=ns;slotPeer[ns]=conn.peer;entry.presence=null;
+            for(const [pid,o]of clients)if(pid!==conn.peer&&o.conn.open)try{o.conn.send({bye:conn.peer})}catch(e){}
+            try{conn.send({slot:ns,fmt:curFmt})}catch(e){}
+          }
+          return;
+        }
         if(d.p&&typeof d.p==='object'){
+          if(d.p.role!==entry.slot)return;
           entry.presence=d.p;
           const pkt={peer:conn.peer,p:d.p};
           for(const [pid,o]of clients)if(pid!==conn.peer&&o.conn.open)try{o.conn.send(pkt)}catch(e){}
@@ -170,7 +229,7 @@ function openGuestRoom(roomCode){
   return new Promise((resolve,reject)=>{
     const hostId=PEER_PREFIX+roomCode;
     const peer=new Peer(PEER_OPTS);
-    let ready=false,closed=false,conn=null,connStart=0,myPresence=null,lastSentAt=0,lastHostSeen=0,reconnT=null,assignedSlot=null;
+    let ready=false,closed=false,conn=null,connStart=0,myPresence=null,lastSentAt=0,lastHostSeen=0,reconnT=null,assignedSlot=null,assignedFmt=null;
     const remote=new Map();
 
     const failInit=(errCode,msg)=>{
@@ -207,6 +266,8 @@ function openGuestRoom(roomCode){
       resolve({
         isHost:false,
         get slot(){return assignedSlot},
+        get fmt(){return assignedFmt},
+        requestSwap(){if(conn&&conn.open)try{conn.send({swap:1})}catch(e){}},
         peers(){
           const list=[{peer:peer.id,sameTab:true,presence:myPresence}];
           for(const [pid,p]of remote)list.push({peer:pid,sameTab:false,presence:p});
@@ -242,11 +303,12 @@ function openGuestRoom(roomCode){
       c.on('data',d=>{
         if(closed||conn!==c||!d||typeof d!=='object')return;
         lastHostSeen=performance.now();
-        if((d.slot==='guest'||d.slot==='watch')&&!Array.isArray(d.snap)){assignedSlot=d.slot;return}
+        if(d.fmt==='1v1'||d.fmt==='2v2')assignedFmt=d.fmt;
+        if(VALID_SLOTS.has(d.slot)&&!Array.isArray(d.snap)){assignedSlot=d.slot;return}
         if(Array.isArray(d.snap)){
           remote.clear();
           for(const item of d.snap)if(item&&item.peer&&item.p)remote.set(item.peer,item.p);
-          if(d.slot==='guest'||d.slot==='watch')assignedSlot=d.slot;
+          if(VALID_SLOTS.has(d.slot))assignedSlot=d.slot;
           if(!ready&&Array.from(remote.values()).some(p=>p&&p.role==='host'))finishReady();
           return;
         }
@@ -284,23 +346,60 @@ function openGuestRoom(roomCode){
   });
 }
 
+function renderSlots(){
+  const el=$('netSlots'),show=mode==='online'&&is2v2()&&!!room;
+  el.hidden=!show;
+  if(!show)return;
+  el.textContent='';
+  const mi=myBlobIdx();
+  for(let i=0;i<4;i++){
+    const s=SLOTS_2V2[i],me=i===mi,bot=!occ[i];
+    const b=document.createElement('span');
+    b.className=`slot c${i}`+(me?' me':'')+(bot?' bot':'');
+    const d=document.createElement('i');d.className='sdot';
+    b.append(d,SLOT_NAME[s]+(me?' (du)':bot?' (KI)':''));
+    el.append(b);
+  }
+}
 function netUI(){
-  const n=$('netS'),ok=role==='host'?guestSeen:hostSeen;
-  const txt=!room?'Verbinde …':role==='host'?(guestSeen?'Blau ist verbunden':'Warte auf Mitspieler'):role==='guest'?(hostSeen?'Verbunden mit Rot':'Warte auf Rot'):role==='watch'?'Du schaust zu':'Verbinde …';
+  const n=$('netS'),ok=role==='host'?guestSeen:hostSeen,cnt=occ[0]+occ[1]+occ[2]+occ[3];
+  let txt='Verbinde …';
+  if(room){
+    if(is2v2()){
+      if(role==='host')txt=guestSeen?`2v2 · ${cnt}/4 Spieler`:'2v2 · Warte auf Mitspieler (1/4)';
+      else if(role==='watch')txt='2v2 · Du schaust zu';
+      else txt=hostSeen?`${SLOT_NAME[role]} · ${cnt}/4 Spieler`:'Warte auf Rot 1';
+    }else{
+      txt=role==='host'?(guestSeen?'Blau ist verbunden':'Warte auf Mitspieler'):role==='guest'?(hostSeen?'Verbunden mit Rot':'Warte auf Rot'):role==='watch'?'Du schaust zu':'Verbinde …';
+    }
+  }
   n.textContent='';const d=document.createElement('i');d.className='dot'+(ok?' ok':'');n.append(d,txt);
   $('netL').value=code?link():'';
+  renderSlots();
+  const sw=$('bSwap');
+  sw.hidden=!(mode==='online'&&is2v2()&&room&&canSwap()&&(role==='host'?guestSeen:role!=='watch'));
+  sw.textContent=role==='host'?'Teams tauschen':'Team wechseln';
+  for(const b of document.querySelectorAll('#onlineSeg button'))b.disabled=mode==='online'&&!!room&&role!=='host';
   names();
   $('bNew').disabled=$('bPause').disabled=mode==='online'&&role!=='host';
 }
 function resetNet(){
   ballOwner=0;ballK=0;lastH=-1;rally=0;seenRally=-1;reported=-1;prLast=null;hostPrSeen=null;lastQ={};lastFxBy={};pkLast=null;hostPkSeen=null;
-  ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;lastRemTs={};lastRemRecv={};
+  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};
+}
+function syncFmt(f){
+  if((f==='1v1'||f==='2v2')&&f!==onlineFmt){
+    onlineFmt=f;
+    if(typeof syncFmtUI==='function')syncFmtUI();
+    if(code){try{history.replaceState(null,'',hashStr(code,onlineFmt))}catch(e){}}
+  }
 }
 async function goOnline(c,creator){
   const my=++joinTry;
   if(room){room.leave().catch(()=>{});room=null}
-  code=c;role=null;guestSeen=hostSeen=false;waitBack=false;resetNet();
-  if(location.hash!=='#spiel-'+c){try{location.hash='spiel-'+c}catch(e){}}
+  code=c;role=null;guestSeen=hostSeen=false;waitBack=false;occ=[1,0,0,0];resetNet();
+  const wantHash=hashStr(c);
+  if(location.hash!==wantHash){try{history.replaceState(null,'',wantHash)}catch(e){try{location.hash=wantHash.slice(1)}catch(e2){}}}
   score=[0,0];touches=[0,0];hud();state='wait';netUI();
   showOv('Verbinde …','Einen Moment, der Spielraum wird geöffnet.',null);
   if(typeof RTCPeerConnection==='undefined'){
@@ -317,11 +416,11 @@ async function goOnline(c,creator){
   try{
     if(creator){
       for(let tries=0;tries<3;tries++){
-        try{r=await openHostRoom(code);break}
+        try{r=await openHostRoom(code,onlineFmt);break}
         catch(e){
           if(e?.code==='unavailable-id'&&tries<2){
             code=newCode();
-            try{location.hash='spiel-'+code}catch(err){}
+            try{history.replaceState(null,'',hashStr(code))}catch(err){}
             netUI();
           }else throw e;
         }
@@ -331,7 +430,7 @@ async function goOnline(c,creator){
       catch(e){
         if(my!==joinTry)return;
         if(e?.code==='peer-unavailable'){
-          try{r=await openHostRoom(code)}
+          try{r=await openHostRoom(code,onlineFmt)}
           catch(e2){
             if(e2?.code==='unavailable-id')r=await openGuestRoom(code);
             else throw e2;
@@ -349,48 +448,102 @@ async function goOnline(c,creator){
   }
   if(my!==joinTry){r.leave().catch(()=>{});return}
   room=r;
-  if(room.isHost)becomeHost();
+  if(room.isHost){
+    if(room.fmt!==onlineFmt)room.setFmt(onlineFmt);
+    const want=hashStr(code,onlineFmt);
+    if(location.hash!==want){try{history.replaceState(null,'',want)}catch(e){}}
+    becomeHost();
+  }
   else decideRole();
   netUI();
 }
 function others(){return room?room.peers().filter(p=>!p.sameTab&&p.presence&&typeof p.presence==='object'):[]}
 function decideRole(){
   if(!room)return;
+  if(room.fmt)syncFmt(room.fmt);
   const o=others(),h=o.some(p=>p.presence.role==='host'),g=o.some(p=>p.presence.role==='guest');
   if(!h)becomeHost();
   else{
-    role=room.slot==='guest'||room.slot==='watch'?room.slot:(g?'watch':'guest');
+    role=VALID_SLOTS.has(room.slot)?room.slot:(is2v2()?'b1':(g?'watch':'guest'));
     resetNet();
-    room.presence({role,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
-    state='wait';hostSeen=true;P=mk(175,0);A=mk(625,1);guestOverlay();
+    P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
+    room.presence({role,fmt:onlineFmt,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
+    state='wait';hostSeen=true;guestOverlay();
   }
   netUI();
 }
 function becomeHost(){
-  role='host';resetNet();resetPU();score=[0,0];server=0;hud();P=mk(175,0);A=mk(625,1);
+  role='host';resetNet();resetPU();score=[0,0];server=0;hud();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
   ball=newBall(200,230,0,0,true,0);state='wait';
+  const o=others();
+  if(is2v2()){
+    occ=[1,0,0,0];
+    for(let i=1;i<4;i++)occ[i]=o.some(p=>p.presence.role===SLOTS_2V2[i])?1:0;
+    guestSeen=!!(occ[1]||occ[2]||occ[3]);
+  }else{
+    occ=[1,0,0,0];
+    guestSeen=o.some(p=>p.presence.role==='guest');
+  }
   room.presence(payload()).catch(()=>{});
-  guestSeen=others().some(p=>p.presence.role==='guest');
   hostOverlay();netUI();
+}
+function hostSwitchFmt(f){
+  if(mode!=='online'||role!=='host'||!room)return;
+  onlineFmt=f==='2v2'?'2v2':'1v1';
+  try{history.replaceState(null,'',hashStr(code,onlineFmt))}catch(e){}
+  room.setFmt(onlineFmt);
+  resetNet();resetPU();score=[0,0];server=0;hud();
+  P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
+  ball=newBall(200,230,0,0,true,0);state='wait';waitBack=false;
+  const o=others();
+  if(is2v2()){
+    occ=[1,0,0,0];
+    for(let i=1;i<4;i++)occ[i]=o.some(p=>p.presence.role===SLOTS_2V2[i])?1:0;
+    guestSeen=!!(occ[1]||occ[2]||occ[3]);
+  }else{
+    occ=[1,0,0,0];
+    guestSeen=o.some(p=>p.presence.role==='guest');
+  }
+  room.presence(payload()).catch(()=>{});
+  hostOverlay();netUI();
+}
+function hostRotateTeams(){
+  if(mode!=='online'||role!=='host'||!room||!canSwap())return;
+  room.rotateTeams();
+  occ=[1,0,0,0];guestSeen=false;lastQ={};lastFxBy={};rttBy={};
+  resetBlobs4();room.presence(payload()).catch(()=>{});
+  if(state==='wait')hostOverlay();
+  netUI();
+}
+function guestSwapTeam(){
+  if(mode!=='online'||!room||role==='host'||!canSwap())return;
+  room.requestSwap();
 }
 function leaveOnline(){
   joinTry++;
   if(room)room.leave().catch(()=>{});
-  room=null;role=null;code='';guestSeen=hostSeen=false;resetNet();
+  room=null;role=null;code='';guestSeen=hostSeen=false;occ=[1,0,0,0];resetNet();
   if(hashCode()){try{location.hash=''}catch(e){}}
 }
 function hostOverlay(){
-  if(!guestSeen)showOv('Warte auf Mitspieler','Schick den Link unter dem Spielfeld an die Person, mit der du spielen willst. Sobald sie ihn öffnet, geht es los.','Link kopieren',copyLink);
-  else showOv('Blau ist da','Du spielst Rot auf der linken Seite. Es geht los, sobald du anpfeifst.','Anpfiff',newGame);
+  if(is2v2()){
+    const cnt=occ[0]+occ[1]+occ[2]+occ[3];
+    if(!guestSeen)showOv('2v2 Online · Warte auf Mitspieler','Schick den Link an bis zu 3 Freunde. Freie Plätze füllt die KI – für den Anpfiff braucht es mindestens eine zweite Person.','Link kopieren',copyLink);
+    else showOv(`2v2 bereit (${cnt}/4 Spieler)`,'Du spielst Rot 1 (links). Freie Plätze übernimmt die KI.', 'Anpfiff',newGame);
+  }else{
+    if(!guestSeen)showOv('Warte auf Mitspieler','Schick den Link unter dem Spielfeld an die Person, mit der du spielen willst. Sobald sie ihn öffnet, geht es los.','Link kopieren',copyLink);
+    else showOv('Blau ist da','Du spielst Rot auf der linken Seite. Es geht los, sobald du anpfeifst.','Anpfiff',newGame);
+  }
 }
 function guestOverlay(){
   if(role===null){showOv('Verbinde …','Einen Moment, ich suche das Spiel.',null);return}
-  const who=role==='watch'?'Es spielen schon zwei, du schaust zu. ':'';
-  if(!hostSeen){showOv('Warte auf Rot',who+'Rot ist gerade nicht im Spiel. Sobald Rot die Seite offen hat, geht es weiter.',null);return}
+  const hostName=is2v2()?'Rot 1':'Rot';
+  const who=role==='watch'?(is2v2()?'Das Spiel ist voll, du schaust zu. ':'Es spielen schon zwei, du schaust zu. '):is2v2()?`Du spielst ${SLOT_NAME[role]} (${mySide()?'rechts':'links'}). `:'';
+  if(!hostSeen){showOv(`Warte auf ${hostName}`,who+`${hostName} ist gerade nicht im Spiel. Sobald ${hostName} die Seite offen hat, geht es weiter.`,null);return}
   if(state==='play'||state==='dead'){hideOv();return}
-  if(state==='paused'){showOv('Pause',who+'Rot hat das Spiel angehalten.',null);return}
-  if(state==='over'){const w=score[0]>score[1]?0:1;showOv(winText(w),`Endstand ${score[0]} : ${score[1]}. Rot kann eine neue Runde starten.`,null);return}
-  showOv('Verbunden',who||'Du spielst Blau auf der rechten Seite. Rot pfeift gleich an.',null);
+  if(state==='paused'){showOv('Pause',who+`${hostName} hat das Spiel angehalten.`,null);return}
+  if(state==='over'){const w=score[0]>score[1]?0:1;showOv(winText(w),`Endstand ${score[0]} : ${score[1]}. ${hostName} kann eine neue Runde starten.`,null);return}
+  showOv('Verbunden',who?`${who}${hostName} pfeift gleich an.`:'Du spielst Blau auf der rechten Seite. Rot pfeift gleich an.',null);
 }
 function copyLink(){
   const b=$('bCopy'),l=link();
@@ -400,23 +553,50 @@ function copyLink(){
 /* Punkte: Rot vergibt sie selbst, Blau meldet Fehler auf seiner Seite (Ball im Sand, vier Berührungen) an Rot */
 function scoreTo(w,why){
   if(mode!=='online'||role==='host'){point(w,why);return}
-  if(role==='guest'&&reported!==rally){reported=rally;prN++;prLast=[prN,w,why,rally];sendNow=true}
+  if(!is2v2()&&role==='guest'&&reported!==rally){reported=rally;prN++;prLast=[prN,w,why,rally];sendNow=true}
 }
 
 /* Was gesendet wird: der eigene Klecks, der Ball (mit Besitzer und Wechselzähler), Effekte; Rot zusätzlich den Spielstand */
 const r1=v=>Math.round(v*10)/10;
 const num=v=>Number.isFinite(+v)?+v:0;
 const at=(a,i)=>Array.isArray(a)?num(a[i]):0;
-function blobPack(b){return[r1(b.x),r1(b.y),r1(b.vx),r1(b.vy),r1(b.sq),b.dash>0?1:0,b.dashDir]}
+function blobPack(b){return[r1(b.x),r1(b.y),r1(b.vx),r1(b.vy),r1(b.sq),b.dash>0?1:0,b.dashDir,b.pw>0?1:0,b.pwLvl|0,b.pwDir<0?-1:1]}
+function applyRemoteBlob(b,g,arr,frames){
+  g.x=at(arr,0);g.y=at(arr,1);g.vx=at(arr,2);g.vy=at(arr,3);
+  b.vx=g.vx;b.vy=g.vy;b.sq=at(arr,4);b.dash=at(arr,5);b.dashDir=at(arr,6)<0?-1:1;
+  if(arr.length>=10){b.pw=at(arr,7)?1:0;b.pwLvl=at(arr,8);b.pwDir=at(arr,9)<0?-1:1}
+  const lo=b.side?NX+NW+R:R,hi=b.side?W-R:NX-NW-R;
+  for(let i=frames;i>0;i--){
+    g.x=Math.max(lo,Math.min(hi,g.x+g.vx));
+    g.vy=Math.min(g.vy+CFG.player.gravity,20);
+    g.y+=g.vy;
+    if(g.y>=G-R){g.y=G-R;g.vy=0}
+  }
+}
 function payload(){
-  const s=mySide(),p={role,q:++seq,fx:fxLog},tn=performance.now(),other=role==='host'?'guest':'host';
+  const s=mySide(),p={role,fmt:onlineFmt,q:++seq,fx:fxLog},tn=performance.now();
   p.ts=Math.round(tn);
+  if(is2v2()){
+    if(role==='host'){
+      const em={};
+      for(const who of['r2','b1','b2'])if(lastRemTs[who]!=null)em[who]={et:lastRemTs[who],eh:Math.round(tn-lastRemRecv[who])};
+      p.em=em;
+      p.bs=B4.map(blobPack);
+      p.bl={o:0,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc0:touches[0],tc1:touches[1],lt:ball.lt};
+      p.g={fmt:'2v2',occ,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+    }else{
+      if(lastRemTs.host!=null){p.et=lastRemTs.host;p.eh=Math.round(tn-lastRemRecv.host)}
+      const mb=myBlob();if(mb)p.me=blobPack(mb);
+    }
+    return p;
+  }
+  const other=role==='host'?'guest':'host';
   if(lastRemTs[other]!=null){p.et=lastRemTs[other];p.eh=Math.round(tn-lastRemRecv[other])}
   if(s>=0){
     p.me=blobPack(s?A:P);
     p.bl={o:ballOwner,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc:touches[s],lt:ball.lt};
   }
-  if(role==='host')p.g={st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+  if(role==='host')p.g={fmt:'1v1',st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
   if(role==='guest'){p.pr=prLast;p.pk=pkLast}
   return p;
 }
@@ -432,29 +612,42 @@ function ffBall(b,n){
 }
 function adopt(b){
   if(Math.hypot(ball.x-b.x,ball.y-b.y)<200){ballOff.x+=ball.x-b.x;ballOff.y+=ball.y-b.y}else ballOff.x=ballOff.y=0;
-  ball=b;lastH=b.h;
+  ball=b;lastH=b.h;predLockUntil=0;
 }
 function onBall(m,from){
-  const k=num(m.k),o=num(m.o)?1:0,me=mySide(),ff=leadFrames();
+  const k=num(m.k),o=is2v2()?0:(num(m.o)?1:0),me=mySide(),ff=leadFrames();
   if(k>ballK){
     const b=ffBall(ballFrom(m),ff);ballK=k;ballOwner=o;adopt(b);
-    if(o===me){touches[me]=0;lastSide=-1;cool[me]=0}
+    if(!is2v2()&&o===me){touches[me]=0;lastSide=-1;cool[me]=0}
     return;
   }
   /* Gleiche Ball-Hoheit: nur übernehmen, wenn der Besitzer den Ball getroffen hat oder die Vorhersage abweicht */
-  if(k===ballK&&ballOwner===from&&from!==me){
+  if(k===ballK&&ballOwner===from&&(is2v2()?role!=='host':from!==me)){
     const b=ffBall(ballFrom(m),ff);
-    if(b.h!==lastH||b.held!==ball.held||Math.hypot(ball.x-b.x,ball.y-b.y)>60)adopt(b);
+    if(b.h!==lastH||b.held!==ball.held){adopt(b);return}
+    if(is2v2()&&performance.now()<predLockUntil&&b.h<=predHitH)return;
+    if(Math.hypot(ball.x-b.x,ball.y-b.y)>60)adopt(b);
     else ball.power=b.power;
   }
 }
 function applyGame(g){
+  if(g.fmt==='1v1'||g.fmt==='2v2')syncFmt(g.fmt);
+  if(Array.isArray(g.occ)&&g.occ.length===4){
+    const next=g.occ.map(x=>x?1:0);
+    if(next.some((v,i)=>v!==occ[i])){occ=next;netUI()}
+  }
   const sc=[at(g.sc,0),at(g.sc,1)];
   if(sc[0]!==score[0]||sc[1]!==score[1]){const w=sc[0]>score[0]?0:sc[1]>score[1]?1:null;score=sc;hud(w);if(w!=null)sfx(660,.3,'triangle',.2)}
   server=num(g.sv)?1:0;
   msg.w=at(g.m,0)?1:0;msg.b=Array.isArray(g.m)?String(g.m[1]??'').slice(0,60):'';msg.t=at(g.m,2);
   const ry=num(g.ry);
-  if(ry!==seenRally){seenRally=ry;rally=ry;if(role==='guest'){A=mk(625,1);touches=[0,0];lastSide=-1;cool=[0,0];dashReq[0]=0}}
+  if(ry!==seenRally){
+    seenRally=ry;rally=ry;
+    if(role!=='host'){
+      if(is2v2()){resetBlobs4();touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];dashReq[0]=0;predLockUntil=0}
+      else if(role==='guest'){A=mk(625,1,2);touches=[0,0];lastSide=-1;cool=[0,0,0,0];dashReq[0]=0}
+    }
+  }
   if(Array.isArray(g.pu)){
     const old=new Map(pups.map(q=>[q.id,q]));
     pups=g.pu.filter(Array.isArray).slice(0,4).map(a=>{const id=at(a,0),k=PUK[at(a,1)]||'turbo',o=old.get(id),q=o||{id,k,x:0,y:0,a:0};q.k=k;q.x=at(a,2);q.y=at(a,3);if(Math.abs(q.a-at(a,4))>6)q.a=at(a,4);return q});
@@ -465,27 +658,58 @@ function applyGame(g){
   if(st!==state){state=st;guestOverlay()}
 }
 function onRemote(p,who){
-  const from=who==='host'?0:1,b=from?A:P,g=from?tgt.A:tgt.P,tn=performance.now();
-  if(Number.isFinite(p.et)&&Number.isFinite(p.eh)&&p.et<=tn){const r=tn-p.et-p.eh;if(r>=0&&r<2000)rttEst=rttEst?rttEst*.8+r*.2:r}
-  if(Number.isFinite(p.ts)){lastRemTs[who]=p.ts;lastRemRecv[who]=tn}
-  if(who==='host'&&role!=='host'&&p.g&&typeof p.g==='object')applyGame(p.g);
-  if(Array.isArray(p.me)){
-    g.x=at(p.me,0);g.y=at(p.me,1);g.vx=at(p.me,2);g.vy=at(p.me,3);b.sq=at(p.me,4);b.dash=at(p.me,5);b.dashDir=at(p.me,6)<0?-1:1;
-    for(let i=leadFrames();i>0;i--){g.x+=g.vx;g.vy=Math.min(g.vy+CFG.player.gravity,20);g.y=Math.min(G-R,g.y+g.vy)}
+  const tn=performance.now();
+  if(who==='host'&&p.em&&typeof p.em==='object'&&p.em[role]){
+    const e=p.em[role];
+    if(Number.isFinite(e.et)&&Number.isFinite(e.eh)&&e.et<=tn){const r=tn-e.et-e.eh;if(r>=0&&r<2000)rttEst=rttEst?rttEst*.8+r*.2:r}
+  }else if(Number.isFinite(p.et)&&Number.isFinite(p.eh)&&p.et<=tn){
+    const r=tn-p.et-p.eh;
+    if(r>=0&&r<2000){
+      if(is2v2()&&role==='host')rttBy[who]=rttBy[who]?rttBy[who]*.8+r*.2:r;
+      else rttEst=rttEst?rttEst*.8+r*.2:r;
+    }
   }
-  if(p.bl&&typeof p.bl==='object'){onBall(p.bl,from);if(from!==mySide())touches[from]=Math.max(0,Math.min(4,num(p.bl.tc)))}
+  if(Number.isFinite(p.ts)){lastRemTs[who]=p.ts;lastRemRecv[who]=tn}
+  if(is2v2()){
+    if(who==='host'&&role!=='host'){
+      if(p.g&&typeof p.g==='object')applyGame(p.g);
+      if(Array.isArray(p.bs)&&p.bs.length===4){
+        const mi=myBlobIdx(),ff=leadFrames();
+        for(let i=0;i<4;i++){
+          if(i===mi)continue;
+          if(i===0||!occ[i]||!lastQ[SLOTS_2V2[i]])applyRemoteBlob(B4[i],tgt4[i],p.bs[i],ff);
+        }
+      }
+      if(p.bl&&typeof p.bl==='object'){
+        onBall(p.bl,0);
+        touches[0]=Math.max(0,Math.min(CFG.rules.maxTouches+1,num(p.bl.tc0)));
+        touches[1]=Math.max(0,Math.min(CFG.rules.maxTouches+1,num(p.bl.tc1)));
+      }
+    }else if(who!=='host'){
+      const idx=SLOTS_2V2.indexOf(who);
+      if(idx>0&&idx!==myBlobIdx()&&Array.isArray(p.me)){
+        const ff=role==='host'?leadFrames(who):leadFrames();
+        applyRemoteBlob(B4[idx],tgt4[idx],p.me,ff);
+      }
+    }
+  }else{
+    const from=who==='host'?0:1,b=from?A:P,g=from?tgt.A:tgt.P;
+    if(who==='host'&&role!=='host'&&p.g&&typeof p.g==='object')applyGame(p.g);
+    if(Array.isArray(p.me))applyRemoteBlob(b,g,p.me,leadFrames());
+    if(p.bl&&typeof p.bl==='object'){onBall(p.bl,from);if(from!==mySide())touches[from]=Math.max(0,Math.min(4,num(p.bl.tc)))}
+    if(who==='guest'&&role==='host'&&Array.isArray(p.pr)){
+      const n=num(p.pr[0]);
+      if(n!==hostPrSeen){hostPrSeen=n;if(state==='play'&&num(p.pr[3])===rally&&num(p.pr[1])===0)point(0,String(p.pr[2]??'').slice(0,60))}
+    }
+    if(who==='guest'&&role==='host'&&Array.isArray(p.pk)){
+      const n=num(p.pk[0]);
+      if(n!==hostPkSeen){hostPkSeen=n;const s=num(p.pk[2]);if(s===0||s===1)applyPU(num(p.pk[1]),s)}
+    }
+  }
   if(Array.isArray(p.fx)){
     const ev=p.fx.filter(e=>e&&typeof e==='object'),top=ev.length?num(ev[ev.length-1].i):0;
     if(lastFxBy[who]===undefined||top<lastFxBy[who])lastFxBy[who]=top;
     else for(const e of ev){const i=num(e.i);if(i>lastFxBy[who]){lastFxBy[who]=i;if(FXK.includes(e.k))playFx(e.k,num(e.x),num(e.y))}}
-  }
-  if(who==='guest'&&role==='host'&&Array.isArray(p.pr)){
-    const n=num(p.pr[0]);
-    if(n!==hostPrSeen){hostPrSeen=n;if(state==='play'&&num(p.pr[3])===rally&&num(p.pr[1])===0)point(0,String(p.pr[2]??'').slice(0,60))}
-  }
-  if(who==='guest'&&role==='host'&&Array.isArray(p.pk)){
-    const n=num(p.pk[0]);
-    if(n!==hostPkSeen){hostPkSeen=n;const s=num(p.pk[2]);if(s===0||s===1)applyPU(num(p.pk[1]),s)}
   }
 }
 function netTick(ts){
@@ -494,27 +718,61 @@ function netTick(ts){
   if(role==='host'){
     const me=room.peers().find(p=>p.sameTab),rival=o.find(p=>p.presence.role==='host');
     if(rival&&me&&rival.peer<me.peer){decideRole();return}
-    const has=o.some(p=>p.presence.role==='guest');
-    if(has!==guestSeen){guestSeen=has;onGuest(has);netUI()}
+    if(is2v2()){
+      const nextOcc=[1,0,0,0];
+      for(let i=1;i<4;i++)nextOcc[i]=o.some(p=>p.presence.role===SLOTS_2V2[i])?1:0;
+      let dropped=false,joined=false;
+      for(let i=1;i<4;i++){
+        if(occ[i]&&!nextOcc[i]){dropped=true;const s=SLOTS_2V2[i];delete lastQ[s];delete lastFxBy[s];delete rttBy[s]}
+        if(!occ[i]&&nextOcc[i])joined=true;
+      }
+      if(dropped||joined){
+        occ=nextOcc;
+        const has=!!(occ[1]||occ[2]||occ[3]);
+        guestSeen=has;onPlayers2v2(has,dropped,joined);netUI();
+      }
+    }else{
+      const has=o.some(p=>p.presence.role==='guest');
+      if(has!==guestSeen){guestSeen=has;onGuest(has);netUI()}
+    }
   }else{
+    if(room.fmt&&room.fmt!==onlineFmt){
+      syncFmt(room.fmt);resetNet();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
+      state='wait';guestOverlay();netUI();
+    }
     const has=o.some(p=>p.presence.role==='host');
     if(has!==hostSeen){
       hostSeen=has;
       if(!has){lastQ.host=undefined;lastFxBy.host=undefined;reported=-1}
       guestOverlay();netUI();
     }
-    if(role==='watch'&&room.slot==='guest'){
-      role='guest';resetNet();
-      room.presence({role,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
+    if(VALID_SLOTS.has(room.slot)&&room.slot!==role){
+      role=room.slot;resetNet();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
+      room.presence({role,fmt:onlineFmt,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
       guestOverlay();netUI();
     }
   }
-  for(const who of['host','guest']){
+  const list=is2v2()?['host','r2','b1','b2']:['host','guest'];
+  for(const who of list){
     if(who===role)continue;
     const p=o.find(x=>x.presence.role===who);
     if(p&&p.presence.q!==lastQ[who]){lastQ[who]=p.presence.q;onRemote(p.presence,who)}
   }
   if(role!=='watch'&&(sendNow||ts-lastSend>=33)){sendNow=false;lastSend=ts;room.presence(payload()).catch(()=>{})}
+}
+function onPlayers2v2(has,dropped,joined){
+  if(state==='wait'){hostOverlay();return}
+  if(!has){
+    if(state==='play'||state==='dead'){prev=state;state='paused';waitBack=true;showOv('Alle Mitspieler weg','Das Spiel wartet, bis wieder jemand beitritt.',null)}
+    else if(state==='paused'&&waitBack)showOv('Alle Mitspieler weg','Das Spiel wartet, bis wieder jemand beitritt.',null);
+    return;
+  }
+  if(dropped&&(state==='play'||state==='dead')){
+    prev=state;state='paused';waitBack=true;
+    showOv('Mitspieler weg',`Stand ${score[0]} : ${score[1]}. Du kannst mit KI auf dem freien Platz weiterspielen.`,'Mit KI weiter',resume);
+  }else if(waitBack&&joined){
+    showOv('Mitspieler ist zurück',`Stand ${score[0]} : ${score[1]}.`,'Weiter',resume);
+  }
 }
 function onGuest(has){
   if(has){
@@ -529,14 +787,54 @@ function onGuest(has){
 }
 /* Gegner-Klecks: letzte gemeldete Position mit Geschwindigkeit fortschreiben, weich nachziehen */
 function remoteBlobStep(b,g){
-  g.x+=g.vx;g.vy=Math.min(g.vy+CFG.player.gravity,20);g.y=Math.min(G-R,g.y+g.vy);
+  g.x+=g.vx;g.vy=Math.min(g.vy+CFG.player.gravity,20);g.y+=g.vy;
+  if(g.y>=G-R){g.y=G-R;g.vy=0}
   const lo=b.side?NX+NW+R:R,hi=b.side?W-R:NX-NW-R;g.x=Math.max(lo,Math.min(hi,g.x));
   if(Math.hypot(g.x-b.x,g.y-b.y)>160){b.x=g.x;b.y=g.y}else{b.x+=(g.x-b.x)*.5;b.y+=(g.y-b.y)*.5}
   b.onG=b.y>=G-R-.5;
 }
 function onlineStep(){
   t++;
-  const live=state==='play'||state==='dead',ms=mySide();
+  const live=state==='play'||state==='dead';
+  if(is2v2()){
+    const mi=myBlobIdx();
+    if(mi>=0){
+      const me=B4[mi];
+      if(live){if(dashReq[0]){startDash(me,dashReq[0]);dashReq[0]=0}const i=input('all');moveBlob(me,i.l,i.r,i.j)}
+      else dashReq[0]=0;
+    }
+    for(let i=0;i<4;i++){
+      if(i===mi)continue;
+      if(role==='host'&&!occ[i]){if(live)aiUpdate2v2(i)}
+      else remoteBlobStep(B4[i],tgt4[i]);
+    }
+    if(live){
+      if(role==='host'){
+        for(let i=0;i<4;i++)if(cool[i]>0)cool[i]--;
+        if(sideCool[0]>0)sideCool[0]--;
+        if(sideCool[1]>0)sideCool[1]--;
+        for(let s=0;s<2;s++){stepBall(.5);for(let i=0;i<4;i++)hitBlob(B4[i],i,false)}
+        puCheck();
+        const side=ball.x<NX?0:1;
+        if(side!==ballSide){ballSide=side;touches=[0,0];lastSide=-1;aiReroll4()}
+      }else{
+        if(mi>=0&&cool[mi]>0)cool[mi]--;
+        for(let s=0;s<2;s++){
+          stepBall(.5);
+          if(mi>=0&&hitBlob(B4[mi],mi,true)){predLockUntil=performance.now()+140;predHitH=ball.h||0}
+        }
+      }
+      ball.rot+=ball.vx*.025;
+    }
+    if(role==='host')puMaster();
+    else if(live){for(const q of pups)q.a++;for(const e of eff)for(let i=0;i<4;i++)if(e[i]>0)e[i]--}
+    ballOff.x*=.8;ballOff.y*=.8;
+    if(msg.t>0)msg.t--;
+    fxStep();
+    if(role==='host'&&state==='dead'&&--pauseT<=0)afterPoint();
+    return;
+  }
+  const ms=mySide();
   if(ms>=0){
     const me=ms?A:P;
     if(live){if(dashReq[0]){startDash(me,dashReq[0]);dashReq[0]=0}const i=input('all');moveBlob(me,i.l,i.r,i.j)}

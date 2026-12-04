@@ -32,7 +32,7 @@ function playFx(k,x,y){
 function fxStep(){
   if(ball.power===2&&!ball.held&&(state==='play'||state==='dead'))for(let i=0;i<2;i++)parts.push({k:'flame',x:ball.x+rr(-6,6),y:ball.y+rr(-6,6),vx:-ball.vx*.12+rr(-.8,.8),vy:-ball.vy*.12-rr(.3,1.2),l:0,m:rr(16,26),r:rr(5,9)});
   if(ball.power>0&&!ball.held){ball.trail.push({x:ball.x,y:ball.y});if(ball.trail.length>10)ball.trail.shift()}else if(ball.trail.length)ball.trail.shift();
-  for(const b of[P,A]){if(b.dash>0){b.trail.push({x:b.x,y:b.y});if(b.trail.length>5)b.trail.shift()}else if(b.trail.length)b.trail.shift()}
+  for(const b of activeBlobs()){if(b.dash>0){b.trail.push({x:b.x,y:b.y});if(b.trail.length>5)b.trail.shift()}else if(b.trail.length)b.trail.shift()}
   for(const p of parts){
     p.l++;p.x+=p.vx;p.y+=p.vy;
     if(p.k==='sand'){p.vy+=.25;if(p.y>G+6){p.y=G+6;p.vy=0;p.vx*=.6}}
@@ -45,7 +45,7 @@ function fxStep(){
   for(const r of rings)r.t++;rings=rings.filter(r=>r.t<r.m);
   for(const s of scorch)s.t++;scorch=scorch.filter(s=>s.t<s.m);
   shake=shake>.3?shake*.86:0;
-  for(const b of[P,A]){
+  for(const b of activeBlobs()){
     const e=eff[b.side];
     if(e[2]>0&&t%5===0)parts.push({k:'slime',x:b.x+rr(-R*.8,R*.8),y:b.y+rr(-R*.7,R*.3),vx:0,vy:rr(.3,.9),l:0,m:rr(24,40),r:rr(3,5.5)});
     if(e[0]>0&&Math.abs(b.vx)>3&&t%2===0)parts.push({k:'air',x:b.x-Math.sign(b.vx)*R*.9,y:b.y+rr(-R*.7,R*.6),vx:-b.vx*.25,vy:0,l:0,m:14,r:rr(3,5)});
