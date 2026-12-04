@@ -6,9 +6,9 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 
 Öffne `index.html` im Browser. Drei Modi gibt es:
 
-- **Gegen KI**: drei Stufen (Leicht, Normal, Profi).
+- **Gegen KI**: drei Stufen (Leicht, Normal, Profi). Die KI passt ihre Spielweise im Match an dein Stellungsspiel und deine Schläge an.
 - **Zu zweit**: beide an einer Tastatur.
-- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze auf und Teams lassen sich vor dem Anpfiff wechseln. Läuft direkt auf GitHub Pages oder jedem anderen statischen Webhost.
+- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze adaptiv auf (inkl. Abstimmung auf den menschlichen Partner) und Teams lassen sich vor dem Anpfiff wechseln. Läuft direkt auf GitHub Pages oder jedem anderen statischen Webhost.
 
 ## Steuerung
 
@@ -50,7 +50,7 @@ In [config.json](config.json) stellst du Größen, Geschwindigkeiten, Regeln, Po
 python -m http.server 8000
 ```
 
-Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bildern pro Sekunde), Zeiten in Sekunden, Größen in Pixel. Das Spielfeld ist 800 × 450 Pixel groß, das Netz steht in der Mitte.
+Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bildern pro Sekunde), Zeiten in Sekunden, Größen in Pixel. Das Spielfeld ist im 1v1 800 × 450 Pixel groß (im 2v2 Online-Modus 1200 × 675 Pixel bei leicht erhöhtem Balltempo), das Netz steht in der Mitte.
 
 | Eintrag | Bedeutung | Standard |
 |---|---|---|

@@ -15,7 +15,7 @@ function puMaster(){
   if(state==='play'&&c.enabled&&--puT<=0){
     puT=sec(rr(c.intervalMin,c.intervalMax));
     if(pups.length<c.maxOnField){
-      const s=Math.random()<.5?0:1,x=s?rr(470,760):rr(40,330),y=rr(90,215);
+      const s=Math.random()<.5?0:1,x=s?rr(NX+70,W-40):rr(40,NX-70),y=rr(Math.max(50,NT-160),Math.max(80,NT-35));
       if(!pups.some(p=>Math.hypot(p.x-x,p.y-y)<90))pups.push({id:++puId,k:PUK[Math.random()*4|0],x,y,a:0});
     }
   }

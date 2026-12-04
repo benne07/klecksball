@@ -36,7 +36,7 @@ function rulesUI(){
 }
 function setMode(m,user){
   if(mode==='online'&&m!=='online')leaveOnline();
-  mode=m;
+  mode=m;syncCourt();
   for(const b of document.querySelectorAll('[data-m]'))b.setAttribute('aria-pressed',b.dataset.m===m);
   $('diffSeg').hidden=m!=='ki';$('onlineSeg').hidden=m!=='online';$('keysA').hidden=m==='local';$('keysB').hidden=m!=='local';
   $('grp2').hidden=m!=='local';$('pad').classList.toggle('two',m==='local');$('net').hidden=m!=='online';
@@ -44,12 +44,13 @@ function setMode(m,user){
   syncFmtUI();netUI();
   if(m!=='online'){try{localStorage.setItem('klecks-mode',m)}catch(e){}}
   if(m==='online'){if(user)goOnline(newCode(),true);return}
-  if(user){score=[0,0];server=0;hud();intro()}
+  if(user){P=mk(150,0,0);A=mk(640,1,2);P.y=G-R-55;P.onG=false;ball=newBall(205,175,3,-4,false,.6);score=[0,0];server=0;hud();intro()}
 }
 
 /* Start */
 function start(){
-  P=mk(150,0);A=mk(640,1);P.y=G-R-55;P.onG=false;tgt.P.y=tgt.A.y=G-R;
+  syncCourt();
+  P=mk(150,0,0);A=mk(640,1,2);P.y=G-R-55;P.onG=false;tgt.P.y=tgt.A.y=G-R;resetBlobs4();
   resetPU();rulesUI();keysUI();
   setDiff(diff);syncFmtUI();
   const h=parseHash();

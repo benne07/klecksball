@@ -1,21 +1,21 @@
 /* Klecksball – Spielablauf: Ballwechsel, Punkte, Klecks- und Ballphysik, ein Spielschritt */
 
 /* Spielablauf */
-function aiReroll(){const d=DIFF[diff];ai.err=(Math.random()*2-1)*d.err;ai.wantJump=Math.random()<d.jump;ai.dashFar=Math.random()<d.dash;ai.fire=Math.random()<d.fire}
 function resetBlobs4(){
-  B4=[mk(120,0,0),mk(275,0,1),mk(680,1,2),mk(525,1,3)];
+  B4=[mk(START_X4[0],0,0),mk(START_X4[1],0,1),mk(START_X4[2],1,2),mk(START_X4[3],1,3)];
   if(typeof tgt4!=='undefined')for(let i=0;i<4;i++){tgt4[i].x=B4[i].x;tgt4[i].y=B4[i].y;tgt4[i].vx=tgt4[i].vy=0}
 }
 function resetRally(){
+  syncCourt();
   P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
-  ball=newBall(server?600:200,230,0,0,true,0);
+  ball=newBall(serveX(server),serveY(),0,0,true,0);
   touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
   ai.serveT=45;ai.t=0;aiReroll();aiReroll4();state='play';
   if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;sendNow=true}
 }
 function newGame(){
   if(mode==='online'&&(role!=='host'||!guestSeen))return;
-  score=[0,0];server=0;hud();resetPU();resetRally();hideOv();
+  score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();
 }
 const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
 function point(w,why){
@@ -90,7 +90,7 @@ function hitBlob(b,idx=b.side,predictOnly=false){
   ball.power=pwr;ball.held=false;b.sq=Math.max(b.sq,.5);
   if(predictOnly){cool[idx]=12;sendNow=true;return true}
   ball.h=(ball.h||0)+1;ball.lt=b.side;
-  if(cool[idx]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);touch(b.side);if(is2v2()&&role==='host')sendNow=true}
+  if(cool[idx]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);aiObserveHit(b,idx,pwr);touch(b.side);if(is2v2()&&role==='host')sendNow=true}
   cool[idx]=12;sideCool[b.side]=5;
   return true;
 }
@@ -128,11 +128,12 @@ function update(){
   moveBlob(P,a.l,a.r,a.j);
   if(mode==='ki')aiUpdate();
   else{const b=input('p2');moveBlob(A,b.l,b.r,b.j)}
+  if(mode==='ki'&&state==='play'&&!ball.held)aiObservePos();
   cool[0]--;cool[1]--;
   for(let s=0;s<2;s++){stepBall(.5);hitBlob(P);hitBlob(A)}
   puCheck();puMaster();
   const side=ball.x<NX?0:1;
-  if(side!==ballSide){ballSide=side;touches=[0,0];lastSide=-1;if(side===1)aiReroll()}
+  if(side!==ballSide){if(mode==='ki')aiObserveCross(ballSide);ballSide=side;touches=[0,0];lastSide=-1;if(side===1)aiReroll()}
   ball.rot+=ball.vx*.025;
   if(msg.t>0)msg.t--;
   fxStep();
