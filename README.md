@@ -1,6 +1,6 @@
 # Klecksball
 
-Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wasserball. Das ganze Spiel steckt in einer einzigen Datei, [index.html](index.html), ohne Abhängigkeiten und ohne Build-Schritt.
+Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wasserball. Reines HTML, CSS und JavaScript, ohne Abhängigkeiten und ohne Build-Schritt.
 
 ## Spielen
 
@@ -39,6 +39,26 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 | Sprungfeder | 15 % höher springen | 8 s |
 | Feuerhand | jeder Schlag wird ein Feuerball | 6 s |
 | Schneckenschleim | bremst den Gegner auf 60 % | 6 s |
+
+## Aufbau
+
+```
+index.html        Seite: Spielfeld, Knöpfe, Regeln
+css/style.css     Aussehen
+js/config.js      Konstanten, Spielfeldmaße, gemeinsamer Spielzustand
+js/audio.js       Töne
+js/ui.js          Overlay, Punkteanzeige
+js/game.js        Spielablauf und Physik: Ballwechsel, Punkte, Kleckse, Ball
+js/ai.js          Computergegner
+js/input.js       Tastatur, Touch-Tasten, Knöpfe
+js/effects.js     Comic-Treffer, Partikel, Explosion
+js/powerups.js    Power-ups
+js/online.js      Online-Modus
+js/render.js      Zeichnen auf dem Canvas
+js/main.js        Hauptschleife, Moduswechsel, Start
+```
+
+Die Skripte sind normale `<script>`-Dateien ohne Module. So läuft das Spiel auch, wenn man `index.html` direkt per Doppelklick öffnet. Sie teilen sich einen gemeinsamen Gültigkeitsbereich, deshalb ist die Reihenfolge der `<script>`-Tags in `index.html` wichtig: `config.js` zuerst, `main.js` zuletzt.
 
 ## Technik in Kürze
 

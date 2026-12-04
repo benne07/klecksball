@@ -1,0 +1,128 @@
+/* Klecksball – Spielablauf: Ballwechsel, Punkte, Klecks- und Ballphysik, ein Spielschritt */
+
+/* Spielablauf */
+function aiReroll(){const d=DIFF[diff];ai.err=(Math.random()*2-1)*d.err;ai.wantJump=Math.random()<d.jump;ai.dashFar=Math.random()<d.dash;ai.fire=Math.random()<d.fire}
+function resetRally(){
+  P=mk(175,0);A=mk(625,1);
+  ball=newBall(server?600:200,230,0,0,true,0);
+  touches=[0,0];lastSide=-1;cool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
+  ai.serveT=45;ai.t=0;aiReroll();state='play';
+  if(mode==='online'){rally++;ballOwner=server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;sendNow=true}
+}
+function newGame(){
+  if(mode==='online'&&(role!=='host'||!guestSeen))return;
+  score=[0,0];server=0;hud();resetPU();resetRally();hideOv();
+}
+const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):`Punkt für ${RB[w]}!`;
+function point(w,why){
+  score[w]++;server=w;state='dead';pauseT=85;hud(w);
+  msg.w=w;msg.b=why;msg.t=85;
+  sfx(w===0||mode!=='ki'?660:220,.3,'triangle',.2);
+}
+function winText(w){
+  if(mode==='ki')return w===0?'Gewonnen!':'Die KI gewinnt';
+  return `${RB[w]} gewinnt!`;
+}
+function afterPoint(){
+  const w=score[0]>score[1]?0:1;
+  if(score[w]>=15&&score[w]-score[1-w]>=2){
+    state='over';sfx(880,.6,'triangle',.22);
+    const extra=mode==='ki'?` auf Stufe ${DIFF[diff].name}.`+(w===0&&diff!=='profi'?' Probier mal die nächste Stufe.':''):'.';
+    showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
+  }else resetRally();
+}
+function touch(side){
+  if(state!=='play')return;
+  if(lastSide!==side){touches=[0,0];lastSide=side}
+  touches[side]++;
+  if(touches[side]>3)scoreTo(1-side,'Vier Berührungen auf einer Seite');
+  else if(side===1)aiReroll();
+}
+
+/* Dash: kurzer Sprint, der den nächsten Ballkontakt verstärkt (in der Luft: Feuerball) */
+function startDash(b,dir){
+  if(b.dashCd>0)return;
+  b.dash=14;b.dashDir=dir;b.dashCd=45;b.pw=20;b.pwLvl=0;b.pwDir=dir;
+  fx('dust',b.x,b.y+R);
+}
+function moveBlob(b,l,r,j,f=1){
+  const ef=(effOn(b.side,'turbo')?1.4:1)*(effOn(b.side,'slow')?.6:1),jf=effOn(b.side,'jump')?1.15:1;
+  const sp=6*f*ef;
+  if(b.dashCd>0)b.dashCd--;
+  if(b.pw>0)b.pw--;
+  if(b.dash>0){b.vx=b.dashDir*13*ef;b.dash--}
+  else b.vx=(r?sp:0)-(l?sp:0);
+  if(j&&b.onG){b.vy=-11.8*jf;b.onG=false;b.dj=false}
+  else if(j&&!b.jHeld&&!b.onG&&!b.dj){
+    b.vy=-10.5*jf;b.dj=true;b.sq=-.6;fx('air',b.x,b.y+R*.9);
+    if(b.pw<=0){b.pw=20;b.pwLvl=1;b.pwDir=b.side?-1:1}
+  }
+  b.jHeld=!!j;
+  b.vy+=.5;b.x+=b.vx;b.y+=b.vy;
+  if(b.y>=G-R){if(!b.onG&&b.vy>3)b.sq=1;b.y=G-R;b.vy=0;b.onG=true;b.dj=false}
+  const lo=b.side?NX+NW+R:R,hi=b.side?W-R:NX-NW-R;
+  b.x=Math.max(lo,Math.min(hi,b.x));
+  b.sq*=.84;
+}
+function hitBlob(b){
+  const dx=ball.x-b.x,dy=ball.y-b.y,d=Math.hypot(dx,dy),m=R+BR;
+  if(d>=m||d===0)return;
+  const nx=dx/d,ny=dy/d;
+  ball.x=b.x+nx*m;ball.y=b.y+ny*m;
+  if(cool[b.side]>0&&ball.power>0){cool[b.side]=12;return}
+  const hand=effOn(b.side,'fire')&&!(b.pw>0);
+  const pwr=hand?2:b.pw>0?(b.pwLvl||(b.onG?1:2)):0;
+  if(pwr===0){ball.vx=nx*SPD+b.vx*.25;ball.vy=ny*SPD+Math.min(b.vy,0)*.15}
+  else{
+    const dir=hand?(b.side?-1:1):b.pwDir||b.dashDir,S=SPD*(pwr===2?1.8:1.4);
+    const hx=pwr===2?dir:nx*.5+dir*.8,hy=pwr===2?(ball.y<NT-30?.15:-.35):Math.min(ny,-.3),l=Math.hypot(hx,hy);
+    ball.vx=hx/l*S;ball.vy=hy/l*S;b.pw=0;
+  }
+  ball.power=pwr;ball.held=false;ball.h=(ball.h||0)+1;ball.lt=b.side;
+  if(cool[b.side]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);touch(b.side)}
+  cool[b.side]=12;b.sq=Math.max(b.sq,.5);
+}
+function walls(o){
+  if(o.x<BR){o.x=BR;o.vx=Math.abs(o.vx)}
+  if(o.x>W-BR){o.x=W-BR;o.vx=-Math.abs(o.vx)}
+}
+function stepBall(h){
+  if(ball.held)return;
+  ball.vy+=GRAV*h;ball.x+=ball.vx*h;ball.y+=ball.vy*h;
+  walls(ball);
+  if(ball.y>NT&&Math.abs(ball.x-NX)<NW+BR){
+    ball.x=ball.x<NX?NX-NW-BR:NX+NW+BR;ball.vx=-ball.vx*.9;
+  }else{
+    const dx=ball.x-NX,dy=ball.y-NT,d=Math.hypot(dx,dy),m=NW+BR;
+    if(d<m&&d>0){const nx=dx/d,ny=dy/d;ball.x=NX+nx*m;ball.y=NT+ny*m;const dot=ball.vx*nx+ball.vy*ny;if(dot<0){ball.vx=(ball.vx-2*dot*nx)*.9;ball.vy=(ball.vy-2*dot*ny)*.9}}
+  }
+  if(ball.y+BR>=G){
+    ball.y=G-BR;
+    if(state==='play'&&ownBall()){
+      const fire=ball.power===2;
+      fx(fire?'boom':'thud',ball.x,G);
+      scoreTo(ball.x<NX?1:0,fire?'Feuerball eingeschlagen!':'Der Ball liegt im Sand');
+    }
+    ball.power=0;ball.vy=-Math.abs(ball.vy)*.45;ball.vx*=.7;
+  }
+  const s=Math.hypot(ball.vx,ball.vy),mx=MAXS[ball.power]||MAXS[0];if(s>mx){ball.vx*=mx/s;ball.vy*=mx/s}
+}
+
+function update(){
+  t++;
+  if(dashReq[0]){startDash(P,dashReq[0]);dashReq[0]=0}
+  if(mode==='local'&&dashReq[1]){startDash(A,dashReq[1]);dashReq[1]=0}
+  const a=input(mode==='local'?'p1':'all');
+  moveBlob(P,a.l,a.r,a.j);
+  if(mode==='ki')aiUpdate();
+  else{const b=input('p2');moveBlob(A,b.l,b.r,b.j)}
+  cool[0]--;cool[1]--;
+  for(let s=0;s<2;s++){stepBall(.5);hitBlob(P);hitBlob(A)}
+  puCheck();puMaster();
+  const side=ball.x<NX?0:1;
+  if(side!==ballSide){ballSide=side;touches=[0,0];lastSide=-1;if(side===1)aiReroll()}
+  ball.rot+=ball.vx*.025;
+  if(msg.t>0)msg.t--;
+  fxStep();
+  if(state==='dead'&&--pauseT<=0)afterPoint();
+}
