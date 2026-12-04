@@ -1,16 +1,182 @@
-/* Klecksball – Tastatur, Touch-Tasten und Knöpfe */
+/* Klecksball – Tastatur, Tastenbelegung, Touch-Tasten und Knöpfe */
 
-/* Eingaben je Modus: alle Tasten, nur Rot (A D W) oder nur Blau (Pfeile) */
+const BINDS_DEFAULT={
+  p1:{left:'KeyA',right:'KeyD',jump:'KeyW',dash:''},
+  p2:{left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',dash:''},
+  pause:'KeyP',
+  doubleTapDash:true,
+  labels:{}
+};
+const KEY_NAMES={
+  ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',
+  Space:'Leertaste',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',
+  ControlLeft:'L-Strg',ControlRight:'R-Strg',AltLeft:'Alt',AltRight:'AltGr',
+  Enter:'Enter',NumpadEnter:'Num-Enter',Tab:'Tab',Backspace:'Rücktaste',
+  Delete:'Entf',CapsLock:'Feststell',Comma:',',Period:'.',
+  NumpadAdd:'Num +',NumpadSubtract:'Num -',NumpadMultiply:'Num *',
+  NumpadDivide:'Num /',NumpadDecimal:'Num ,'
+};
+const SLOT_LIST=[
+  {path:'p1.left',label:'Rot – Links',optional:false},
+  {path:'p1.right',label:'Rot – Rechts',optional:false},
+  {path:'p1.jump',label:'Rot – Springen',optional:false},
+  {path:'p1.dash',label:'Rot – Dash',optional:true},
+  {path:'p2.left',label:'Blau – Links',optional:false},
+  {path:'p2.right',label:'Blau – Rechts',optional:false},
+  {path:'p2.jump',label:'Blau – Springen',optional:false},
+  {path:'p2.dash',label:'Blau – Dash',optional:true},
+  {path:'pause',label:'Pause',optional:false}
+];
+const DISALLOWED_KEYS=new Set(['MetaLeft','MetaRight','OSLeft','OSRight','ContextMenu','PrintScreen']);
+const GAME=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'];
+
+function cloneDefaultBinds(){
+  return{p1:{...BINDS_DEFAULT.p1},p2:{...BINDS_DEFAULT.p2},pause:BINDS_DEFAULT.pause,doubleTapDash:BINDS_DEFAULT.doubleTapDash,labels:{}};
+}
+function loadBinds(){
+  const out=cloneDefaultBinds();
+  try{
+    const raw=localStorage.getItem('klecks-keys');
+    if(!raw)return out;
+    const d=JSON.parse(raw);
+    if(!d||typeof d!=='object')return out;
+    for(const side of['p1','p2']){
+      const s=d[side];
+      if(!s||typeof s!=='object')continue;
+      for(const k of['left','right','jump'])if(typeof s[k]==='string'&&s[k])out[side][k]=s[k];
+      if(typeof s.dash==='string')out[side].dash=s.dash;
+    }
+    if(typeof d.pause==='string'&&d.pause)out.pause=d.pause;
+    if(typeof d.doubleTapDash==='boolean')out.doubleTapDash=d.doubleTapDash;
+    if(d.labels&&typeof d.labels==='object'){
+      for(const k in d.labels)if(typeof d.labels[k]==='string'&&d.labels[k].length<=16)out.labels[k]=d.labels[k];
+    }
+  }catch(e){}
+  return out;
+}
+let binds=loadBinds();
+function saveBinds(){try{localStorage.setItem('klecks-keys',JSON.stringify(binds))}catch(e){}}
+function getBind(path){const p=path.split('.');return p.length===2?binds[p[0]][p[1]]:binds[p[0]]}
+function setBind(path,code){const p=path.split('.');if(p.length===2)binds[p[0]][p[1]]=code;else binds[p[0]]=code}
+const isKeyBound=code=>!!code&&SLOT_LIST.some(s=>getBind(s.path)===code);
+const isGameKey=code=>GAME.includes(code)||isKeyBound(code);
+
+function keyLabel(code){
+  if(!code)return'Nicht belegt';
+  if(KEY_NAMES[code])return KEY_NAMES[code];
+  if(binds.labels&&binds.labels[code])return binds.labels[code];
+  if(/^Key[A-Z]$/.test(code))return code.slice(3);
+  if(/^Digit[0-9]$/.test(code))return code.slice(5);
+  if(/^Numpad[0-9]$/.test(code))return'Num '+code.slice(6);
+  return code;
+}
+
+/* Eingaben je Modus: alle Tasten, nur Rot oder nur Blau */
 function input(set){
-  const k=keys,a=tch[0],b=tch[1];
-  if(set==='p1')return{l:!!(k.KeyA||a.l),r:!!(k.KeyD||a.r),j:!!(k.KeyW||k.Space||a.j)};
-  if(set==='p2')return{l:!!(k.ArrowLeft||b.l),r:!!(k.ArrowRight||b.r),j:!!(k.ArrowUp||b.j)};
-  return{l:!!(k.ArrowLeft||k.KeyA||a.l),r:!!(k.ArrowRight||k.KeyD||a.r),j:!!(k.ArrowUp||k.KeyW||k.Space||a.j)};
+  const k=keys,a=tch[0],b=tch[1],p1=binds.p1,p2=binds.p2;
+  const sp=!isKeyBound('Space')&&!!k.Space;
+  if(set==='p1')return{l:!!(k[p1.left]||a.l),r:!!(k[p1.right]||a.r),j:!!(k[p1.jump]||sp||a.j)};
+  if(set==='p2')return{l:!!(k[p2.left]||b.l),r:!!(k[p2.right]||b.r),j:!!(k[p2.jump]||b.j)};
+  return{l:!!(k[p1.left]||k[p2.left]||a.l),r:!!(k[p1.right]||k[p2.right]||a.r),j:!!(k[p1.jump]||k[p2.jump]||sp||a.j)};
 }
 
 function tap(p,dir){
   const now=performance.now(),k=dir<0?'l':'r';
   if(now-lastTap[p][k]<260){dashReq[p]=dir;lastTap[p][k]=0}else lastTap[p][k]=now;
+}
+function triggerDashKey(p){
+  const inp=input(mode==='local'?(p?'p2':'p1'):'all');
+  const blob=mode==='local'?(p?A:P):(mode==='online'&&mySide()===1?A:P);
+  const dir=inp.l&&!inp.r?-1:inp.r&&!inp.l?1:(blob.faceDir||(blob.side?-1:1));
+  dashReq[p]=dir;
+}
+
+/* Tastenanzeige unter dem Spielfeld */
+const kbdEl=code=>{const e=document.createElement('kbd');e.textContent=keyLabel(code);return e};
+function appendDashList(el,codes){
+  codes.forEach((c,i)=>{if(i)el.append(' / ');el.append(kbdEl(c))});
+}
+function keysUI(){
+  const p1=binds.p1,p2=binds.p2,a=$('keysA'),b=$('keysB');
+  a.textContent='';
+  a.append(kbdEl(p2.left),' ',kbdEl(p2.right),' oder ',kbdEl(p1.left),' ',kbdEl(p1.right),' laufen · ',kbdEl(p2.jump),' ',kbdEl(p1.jump));
+  if(!isKeyBound('Space'))a.append(' oder ',kbdEl('Space'));
+  a.append(' springen · ',kbdEl(binds.pause),' Pause · ');
+  const dKeys=[];
+  if(p1.dash)dKeys.push(p1.dash);
+  if(p2.dash&&p2.dash!==p1.dash)dKeys.push(p2.dash);
+  if(binds.doubleTapDash&&dKeys.length){
+    a.append('2× ',kbdEl(p2.left),'/',kbdEl(p2.right),' oder ');appendDashList(a,dKeys);a.append(' Dash');
+  }else if(binds.doubleTapDash){
+    a.append('2× ',kbdEl(p2.left),' oder ',kbdEl(p2.right),' Dash');
+  }else if(dKeys.length){
+    appendDashList(a,dKeys);a.append(' Dash');
+  }else a.append('Dash aus');
+  a.append(' · in der Luft nochmal springen: Doppelsprung');
+
+  b.textContent='';
+  b.append('Rot: ',kbdEl(p1.left),' ',kbdEl(p1.right),' laufen, ',kbdEl(p1.jump),' springen');
+  if(p1.dash)b.append(', ',kbdEl(p1.dash),' Dash');
+  b.append(' · Blau: ',kbdEl(p2.left),' ',kbdEl(p2.right),' laufen, ',kbdEl(p2.jump),' springen');
+  if(p2.dash)b.append(', ',kbdEl(p2.dash),' Dash');
+  if(binds.doubleTapDash)b.append(' · Richtung 2× tippen: Dash');
+  b.append(' · in der Luft nochmal springen: Doppelsprung · ',kbdEl(binds.pause),' Pause');
+}
+
+/* Tastenbelegungs-Dialog */
+const keyModal=$('keyModal'),kMsg=$('kMsg'),kDblTap=$('kDblTap');
+let listenSlot=null;
+const setKeyMsg=txt=>{kMsg.textContent=txt||''};
+const dashOffWarning=()=>!binds.doubleTapDash&&!binds.p1.dash&&!binds.p2.dash?'Hinweis: Dash ist aktuell weder auf einer Taste noch per Doppeltippen aktiv.':'';
+function renderKeyModal(){
+  for(const b of document.querySelectorAll('#keyModal [data-bind]')){
+    const slot=b.dataset.bind,code=getBind(slot),isL=listenSlot===slot;
+    b.textContent=isL?'Taste drücken …':keyLabel(code);
+    b.classList.toggle('listen',isL);
+    b.classList.toggle('empty',!isL&&!code);
+    b.setAttribute('aria-pressed',isL?'true':'false');
+  }
+  for(const b of document.querySelectorAll('#keyModal [data-clear]'))b.hidden=!getBind(b.dataset.clear);
+  kDblTap.checked=!!binds.doubleTapDash;
+}
+function clearHeld(){
+  for(const k in keys)keys[k]=false;
+  for(const s of tch)s.l=s.r=s.j=false;
+}
+function openKeyModal(){
+  clearHeld();
+  if(isSim()&&(state==='play'||state==='dead'))togglePause();
+  listenSlot=null;setKeyMsg('');renderKeyModal();
+  keyModal.hidden=false;$('kClose').focus();
+}
+function closeKeyModal(){
+  listenSlot=null;keyModal.hidden=true;$('bKeys').focus();
+}
+function assignKey(e){
+  e.preventDefault();e.stopPropagation();
+  if(!e.code)return;
+  if(e.code==='Escape'){listenSlot=null;renderKeyModal();setKeyMsg('');return}
+  if(DISALLOWED_KEYS.has(e.code)||/^F\d{1,2}$/.test(e.code)){setKeyMsg('Diese Taste kann nicht belegt werden.');return}
+  if(!KEY_NAMES[e.code]&&e.key&&e.key.length===1&&e.key!==' ')binds.labels[e.code]=e.key.toUpperCase();
+  const prevCode=getBind(listenSlot);
+  const other=SLOT_LIST.find(s=>s.path!==listenSlot&&getBind(s.path)===e.code);
+  let msg='';
+  if(other){
+    if(other.optional){
+      setBind(other.path,'');setBind(listenSlot,e.code);
+      msg=`„${keyLabel(e.code)}“ von ${other.label} übernommen.`;
+    }else if(prevCode){
+      setBind(other.path,prevCode);setBind(listenSlot,e.code);
+      msg=`Mit ${other.label} getauscht.`;
+    }else{
+      listenSlot=null;renderKeyModal();
+      setKeyMsg(`„${keyLabel(e.code)}“ ist schon für ${other.label} belegt.`);
+      return;
+    }
+  }else setBind(listenSlot,e.code);
+  listenSlot=null;saveBinds();renderKeyModal();keysUI();
+  if(state==='intro')intro();
+  setKeyMsg(msg||dashOffWarning());
 }
 
 /* Eingaben */
@@ -20,20 +186,32 @@ function togglePause(){
   else if(state==='paused'&&!waitBack)resume();
 }
 function resume(){state=prev;waitBack=false;hideOv()}
-const GAME=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'];
-const TAP={KeyA:[0,-1],KeyD:[0,1],ArrowLeft:[1,-1],ArrowRight:[1,1]};
 addEventListener('keydown',e=>{
+  if(!keyModal.hidden){
+    if(listenSlot){assignKey(e);return}
+    if(e.code==='Escape'){e.preventDefault();closeKeyModal()}
+    return;
+  }
   if(e.target&&e.target.tagName==='INPUT'&&!GAME.includes(e.code))return;
-  if(GAME.includes(e.code))e.preventDefault();
+  if(isGameKey(e.code))e.preventDefault();
   initAudio();
-  if(e.code==='KeyP'||e.code==='Escape'){togglePause();return}
+  if(e.code===binds.pause||e.code==='Escape'){if(!e.repeat)togglePause();return}
   if(!ov.hidden&&ovAction&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();if(!e.repeat)ovAction();return}
-  const tp=TAP[e.code];
-  if(tp&&!e.repeat)tap(mode==='local'?tp[0]:0,tp[1]);
   keys[e.code]=true;
+  if(!e.repeat){
+    const p2i=mode==='local'?1:0;
+    if(binds.doubleTapDash){
+      if(e.code===binds.p1.left)tap(0,-1);
+      else if(e.code===binds.p1.right)tap(0,1);
+      if(e.code===binds.p2.left)tap(p2i,-1);
+      else if(e.code===binds.p2.right)tap(p2i,1);
+    }
+    if(binds.p1.dash&&e.code===binds.p1.dash)triggerDashKey(0);
+    if(binds.p2.dash&&e.code===binds.p2.dash)triggerDashKey(p2i);
+  }
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;for(const s of tch)s.l=s.r=s.j=false});
+addEventListener('blur',clearHeld);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&isSim()&&(state==='play'||state==='dead'))togglePause()});
 addEventListener('hashchange',()=>{const c=hashCode();if(c&&c!==code){setMode('online',false);goOnline(c,false)}});
 for(const b of document.querySelectorAll('.pad button')){
@@ -45,6 +223,14 @@ for(const b of document.querySelectorAll('.pad button')){
 for(const b of document.querySelectorAll('#diffSeg button'))b.addEventListener('click',()=>{setDiff(b.dataset.d);b.blur()});
 for(const b of document.querySelectorAll('[data-m]'))b.addEventListener('click',()=>{b.blur();initAudio();if(b.dataset.m!==mode||b.dataset.m==='online'&&!room)setMode(b.dataset.m,true)});
 $('bPause').addEventListener('click',e=>{e.currentTarget.blur();if(state!=='intro'&&state!=='over'&&state!=='wait')togglePause()});
+$('bKeys').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openKeyModal()});
+$('kClose').addEventListener('click',closeKeyModal);
+$('kDone').addEventListener('click',closeKeyModal);
+keyModal.addEventListener('click',e=>{if(e.target===keyModal)closeKeyModal()});
+for(const b of document.querySelectorAll('#keyModal [data-bind]'))b.addEventListener('click',()=>{listenSlot=listenSlot===b.dataset.bind?null:b.dataset.bind;setKeyMsg(listenSlot?'Drück eine Taste (Esc zum Abbrechen).':'');renderKeyModal()});
+for(const b of document.querySelectorAll('#keyModal [data-clear]'))b.addEventListener('click',()=>{const s=b.dataset.clear;setBind(s,'');if(listenSlot===s)listenSlot=null;saveBinds();renderKeyModal();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning()||'Belegung entfernt.')});
+kDblTap.addEventListener('change',()=>{binds.doubleTapDash=kDblTap.checked;saveBinds();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning())});
+$('kReset').addEventListener('click',()=>{binds=cloneDefaultBinds();listenSlot=null;saveBinds();renderKeyModal();keysUI();if(state==='intro')intro();setKeyMsg('Standardtasten wiederhergestellt.')});
 $('bNew').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(mode==='online')newGame();else{score=[0,0];server=0;hud();intro()}});
 $('bCopy').addEventListener('click',e=>{e.currentTarget.blur();copyLink()});
 const bS=$('bSound');

@@ -68,11 +68,50 @@
     <div class="btns">
       <button type="button" class="btn" id="bPause">Pause</button>
       <button type="button" class="btn" id="bSound">Ton: an</button>
+      <button type="button" class="btn" id="bKeys">Tasten</button>
       <button type="button" class="btn" id="bNew">Neues Spiel</button>
     </div>
   </div>
-  <p class="rules">Gewonnen hat, wer zuerst <span id="rWin">15 Punkte</span> mit <span id="rLead">2 Punkten</span> Vorsprung hat. Wer den Punkt macht, schlägt auf: Spring unter den schwebenden Ball, etwas weiter vom Netz entfernt als der Ball. Tippst du eine Richtung zweimal schnell, machst du einen Dash: Triffst du den Ball dabei, fliegt er schneller. Spring und dash in der Luft in den Ball, dann wird er zum Feuerball und explodiert, wenn er im Sand landet. Ein Doppelsprung (in der Luft nochmal springen) zählt wie ein Dash: Triffst du den Ball dabei, fliegt er schneller Richtung Netz.<span id="rPu"> Ab und zu schweben Power-ups über dem Feld: Wer den Ball zuletzt berührt hat und damit eins trifft, bekommt es. Turbo macht dich schneller, die Sprungfeder lässt dich höher springen, mit der Feuerhand wird jeder deiner Schläge ein Feuerball, und Schneckenschleim bremst den Gegner.</span> Online spielt, wer den Link erstellt, Rot; wer ihn öffnet, Blau.</p>
+  <p class="rules">Gewonnen hat, wer zuerst <span id="rWin">15 Punkte</span> mit <span id="rLead">2 Punkten</span> Vorsprung hat. Wer den Punkt macht, schlägt auf: Spring unter den schwebenden Ball, etwas weiter vom Netz entfernt als der Ball. Tippst du eine Richtung zweimal schnell (oder drückst deine Dash-Taste), machst du einen Dash: Triffst du den Ball dabei, fliegt er schneller. Spring und dash in der Luft in den Ball, dann wird er zum Feuerball und explodiert, wenn er im Sand landet. Ein Doppelsprung (in der Luft nochmal springen) zählt wie ein Dash: Triffst du den Ball dabei, fliegt er schneller Richtung Netz.<span id="rPu"> Ab und zu schweben Power-ups über dem Feld: Wer den Ball zuletzt berührt hat und damit eins trifft, bekommt es. Turbo macht dich schneller, die Sprungfeder lässt dich höher springen, mit der Feuerhand wird jeder deiner Schläge ein Feuerball, und Schneckenschleim bremst den Gegner.</span> Online spielt, wer den Link erstellt, Rot; wer ihn öffnet, Blau.</p>
 </main>
+
+<div class="modal" id="keyModal" hidden role="dialog" aria-modal="true" aria-labelledby="keyModalT">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="keyModalT">Tastenbelegung</h2>
+      <button type="button" class="modal-x" id="kClose" aria-label="Schließen">×</button>
+    </div>
+    <p class="modal-hint">Klick auf eine Taste und drück die gewünschte neue Taste (<kbd>Esc</kbd> bricht ab). Gegen die KI und online funktionieren beide Seiten.</p>
+    <div class="key-grid">
+      <section class="key-col">
+        <h3 class="me-h">Rot (links)</h3>
+        <div class="key-row"><span>Links</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.left"></button></div></div>
+        <div class="key-row"><span>Rechts</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.right"></button></div></div>
+        <div class="key-row"><span>Springen</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.jump"></button></div></div>
+        <div class="key-row"><span>Dash <small>(optional)</small></span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.dash"></button><button type="button" class="key-clr" data-clear="p1.dash" aria-label="Dash-Taste für Rot entfernen" title="Belegung entfernen">×</button></div></div>
+      </section>
+      <section class="key-col">
+        <h3 class="ki-h">Blau (rechts)</h3>
+        <div class="key-row"><span>Links</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.left"></button></div></div>
+        <div class="key-row"><span>Rechts</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.right"></button></div></div>
+        <div class="key-row"><span>Springen</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.jump"></button></div></div>
+        <div class="key-row"><span>Dash <small>(optional)</small></span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.dash"></button><button type="button" class="key-clr" data-clear="p2.dash" aria-label="Dash-Taste für Blau entfernen" title="Belegung entfernen">×</button></div></div>
+      </section>
+    </div>
+    <div class="key-gen">
+      <div class="key-row"><span>Pause</span><div class="key-act"><button type="button" class="key-btn" data-bind="pause"></button></div></div>
+      <label class="key-toggle">
+        <input type="checkbox" id="kDblTap">
+        <span>Richtung 2× tippen für Dash</span>
+      </label>
+    </div>
+    <p class="key-msg" id="kMsg" aria-live="polite"></p>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="kReset">Zurücksetzen</button>
+      <button type="button" class="go modal-ok" id="kDone">Fertig</button>
+    </div>
+  </div>
+</div>
 
 <script src="js/config.js"></script>
 <script src="js/audio.js"></script>

@@ -65,7 +65,7 @@ const numWord=n=>WORDS[n]||String(n);
 const touchesText=()=>`Pro Seite höchstens ${CFG.rules.maxTouches===1?'eine Berührung':numWord(CFG.rules.maxTouches)+' Berührungen'}.`;
 const COL=[{c:'#ff6150',l:'#ffc0b2',d:'#c7362a'},{c:'#6f7bff',l:'#d0d4ff',d:'#3b43c4'}];
 const RB=['Rot','Blau'],STATES=['wait','intro','play','dead','paused','over'];
-const mk=(x,side)=>({x,y:G-R,vx:0,vy:0,side,sq:0,onG:true,dash:0,dashDir:side?-1:1,dashCd:0,pw:0,trail:[]});
+const mk=(x,side)=>({x,y:G-R,vx:0,vy:0,side,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,trail:[]});
 const newBall=(x,y,vx,vy,held,rot)=>({x,y,vx,vy,held,rot,power:0,trail:[],h:0,lt:-1});
 const $=id=>document.getElementById(id);
 let diff='normal',mode='ki';

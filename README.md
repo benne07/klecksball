@@ -16,11 +16,11 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 |---|---|---|
 | Laufen | <kbd>A</kbd> <kbd>D</kbd> | <kbd>←</kbd> <kbd>→</kbd> |
 | Springen | <kbd>W</kbd> | <kbd>↑</kbd> |
-| Dash | Richtung 2× tippen | Richtung 2× tippen |
+| Dash | Richtung 2× tippen (oder eigene Taste) | Richtung 2× tippen (oder eigene Taste) |
 | Doppelsprung | in der Luft nochmal springen | in der Luft nochmal springen |
 | Pause | <kbd>P</kbd> | <kbd>P</kbd> |
 
-Gegen die KI steuerst du Rot mit beiden Tastenbelegungen, springen geht auch mit der <kbd>Leertaste</kbd>.
+Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Über den Knopf **Tasten** kannst du alle Steuertasten frei anpassen, eine eigene Dash-Taste festlegen und das Doppeltippen für den Dash an- oder ausschalten. Deine Belegung wird lokal im Browser gespeichert.
 
 ## Regeln und Spezialmoves
 
