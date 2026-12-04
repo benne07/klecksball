@@ -19,7 +19,12 @@ function frame(ts){
 /* Modus */
 function intro(){
   state='intro';
-  if(mode==='local')showOv('Zu zweit','Rot spielt links mit A, D und W, Blau rechts mit den Pfeiltasten. '+touchesText(),'Anpfiff',newGame);
+  if(mode==='local'){
+    const p1=binds.p1,p2=binds.p2;
+    const d1=p1.dash?`, ${keyLabel(p1.dash)} für Dash`:'';
+    const d2=p2.dash?`, ${keyLabel(p2.dash)} für Dash`:'';
+    showOv('Zu zweit',`Rot spielt links mit ${keyLabel(p1.left)}, ${keyLabel(p1.right)} und ${keyLabel(p1.jump)}${d1}, Blau rechts mit ${keyLabel(p2.left)}, ${keyLabel(p2.right)} und ${keyLabel(p2.jump)}${d2}. `+touchesText(),'Anpfiff',newGame);
+  }
   else showOv('Klecksball','Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die KI. '+touchesText(),'Anpfiff',newGame);
 }
 /* Regeltext unter dem Spielfeld an die Einstellungen anpassen */
@@ -45,7 +50,7 @@ function setMode(m,user){
 /* Start */
 function start(){
   P=mk(150,0);A=mk(640,1);P.y=G-R-55;P.onG=false;tgt.P.y=tgt.A.y=G-R;
-  resetPU();rulesUI();
+  resetPU();rulesUI();keysUI();
   setDiff(diff);
   const c=hashCode();
   if(c){setMode('online',false);goOnline(c,false)}

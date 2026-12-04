@@ -53,6 +53,7 @@ function moveBlob(b,l,r,j,f=1){
   if(b.pw>0)b.pw--;
   if(b.dash>0){b.vx=b.dashDir*pc.dashSpeed*ef;b.dash--}
   else b.vx=(r?sp:0)-(l?sp:0);
+  if(l&&!r)b.faceDir=-1;else if(r&&!l)b.faceDir=1;
   if(j&&b.onG){b.vy=-pc.jumpSpeed*jf;b.onG=false;b.dj=false}
   else if(j&&!b.jHeld&&!b.onG&&!b.dj){
     b.vy=-pc.doubleJumpSpeed*jf;b.dj=true;b.sq=-.6;fx('air',b.x,b.y+R*.9);
