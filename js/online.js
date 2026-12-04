@@ -3,6 +3,7 @@
 /* Online: Jeder Browser rechnet seinen eigenen Klecks sofort selbst. Den Ball rechnet, auf wessen Seite er gerade ist;
    fliegt er übers Netz, wechselt die Ball-Hoheit. Rot führt Spielstand, Aufschlag und Pause. */
 const PEER_PREFIX='klecksball-v1-';
+const SITE_URL='https://benne07.github.io/klecksball/';
 const PEER_URLS=[
   'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
   'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
@@ -26,7 +27,7 @@ const leadFrames=()=>Math.min(30,Math.round(rttEst/2/STEP));
 const tgt={P:{x:175,y:G-R,vx:0,vy:0},A:{x:625,y:G-R,vx:0,vy:0}};
 const mySide=()=>role==='host'?0:role==='guest'?1:-1;
 const ownBall=()=>mode!=='online'||ballOwner===mySide();
-const link=()=>location.href.split('#')[0]+'#spiel-'+code;
+const link=()=>(location.protocol==='file:'?SITE_URL:location.href.split('#')[0])+'#spiel-'+code;
 const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('');
 const hashCode=()=>{const m=/^#spiel-([a-z0-9]{6})$/.exec(location.hash||'');return m?m[1]:''};
 
@@ -62,7 +63,7 @@ function openHostRoom(roomCode){
     const clients=new Map();
     const timer=setTimeout(()=>{
       if(opened)return;
-      closed=true;try{peer.destroy()}catch(e){}
+      closed=true;clearInterval(hbTimer);try{peer.destroy()}catch(e){}
       reject(peerError('timeout','Zeitüberschreitung beim Verbinden'));
     },12000);
 
@@ -70,7 +71,12 @@ function openHostRoom(roomCode){
       const entry=clients.get(pid);
       if(!entry)return;
       clients.delete(pid);
-      if(guestPeerId===pid)guestPeerId=null;
+      if(guestPeerId===pid){
+        guestPeerId=null;
+        for(const [npid,ne]of clients){
+          if(ne.conn.open){guestPeerId=npid;try{ne.conn.send({slot:'guest'})}catch(e){}break}
+        }
+      }
       for(const [,o]of clients)if(o.conn.open)try{o.conn.send({bye:pid})}catch(e){}
     };
 
@@ -117,6 +123,11 @@ function openHostRoom(roomCode){
       const entry={conn,presence:null,lastSeen:performance.now()};
       const onOpen=()=>{
         if(closed||clients.has(conn.peer))return;
+        const ge=guestPeerId?clients.get(guestPeerId):null;
+        if(guestPeerId&&(!ge||!ge.conn.open||performance.now()-ge.lastSeen>3500)){
+          try{ge?.conn.close()}catch(e){}
+          dropClient(guestPeerId);
+        }
         clients.set(conn.peer,entry);
         if(!guestPeerId)guestPeerId=conn.peer;
         const slot=conn.peer===guestPeerId?'guest':'watch';
@@ -159,7 +170,7 @@ function openGuestRoom(roomCode){
   return new Promise((resolve,reject)=>{
     const hostId=PEER_PREFIX+roomCode;
     const peer=new Peer(PEER_OPTS);
-    let ready=false,closed=false,conn=null,myPresence=null,lastSentAt=0,lastHostSeen=0,reconnT=null,assignedSlot=null;
+    let ready=false,closed=false,conn=null,connStart=0,myPresence=null,lastSentAt=0,lastHostSeen=0,reconnT=null,assignedSlot=null;
     const remote=new Map();
 
     const failInit=(errCode,msg)=>{
@@ -185,6 +196,7 @@ function openGuestRoom(roomCode){
 
     const dropHost=c=>{
       if(conn&&c&&conn!==c)return;
+      try{(c||conn)?.close()}catch(e){}
       conn=null;remote.clear();
       if(ready&&!closed)scheduleReconnect();
     };
@@ -218,6 +230,8 @@ function openGuestRoom(roomCode){
 
     const connectHost=()=>{
       if(closed||peer.destroyed)return;
+      if(conn){const prev=conn;conn=null;try{prev.close()}catch(e){}}
+      connStart=performance.now();
       const c=peer.connect(hostId,{reliable:true,serialization:'json'});
       conn=c;
       c.on('open',()=>{
@@ -228,6 +242,7 @@ function openGuestRoom(roomCode){
       c.on('data',d=>{
         if(closed||conn!==c||!d||typeof d!=='object')return;
         lastHostSeen=performance.now();
+        if((d.slot==='guest'||d.slot==='watch')&&!Array.isArray(d.snap)){assignedSlot=d.slot;return}
         if(Array.isArray(d.snap)){
           remote.clear();
           for(const item of d.snap)if(item&&item.peer&&item.p)remote.set(item.peer,item.p);
@@ -252,6 +267,8 @@ function openGuestRoom(roomCode){
       if(conn&&conn.open){
         if(lastHostSeen&&now-lastHostSeen>8000){const old=conn;try{old.close()}catch(e){}dropHost(old);return}
         if(now-lastSentAt>1000){lastSentAt=now;try{conn.send({hb:1})}catch(e){}}
+      }else if(conn){
+        if(now-connStart>8000){const old=conn;try{old.close()}catch(e){}dropHost(old)}
       }else if(!reconnT)scheduleReconnect();
     },1500);
 
@@ -484,6 +501,11 @@ function netTick(ts){
     if(has!==hostSeen){
       hostSeen=has;
       if(!has){lastQ.host=undefined;lastFxBy.host=undefined;reported=-1}
+      guestOverlay();netUI();
+    }
+    if(role==='watch'&&room.slot==='guest'){
+      role='guest';resetNet();
+      room.presence({role,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
       guestOverlay();netUI();
     }
   }
