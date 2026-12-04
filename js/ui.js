@@ -24,12 +24,13 @@ function setOnlineFmt(f,user){
   if(f!=='1v1'&&f!=='2v2')return;
   if(user&&mode==='online'&&room&&role!=='host')return;
   const changed=f!==onlineFmt;
-  onlineFmt=f;syncFmtUI();
+  onlineFmt=f;syncCourt();syncFmtUI();
   try{localStorage.setItem('klecks-fmt',f)}catch(e){}
   if(user&&changed&&mode==='online'){
     if(room&&role==='host')hostSwitchFmt(f);
     else if(!room&&code){
       try{history.replaceState(null,'',hashStr(code,f))}catch(e){}
+      P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(0),serveY(),0,0,true,0);
       netUI();
     }
   }

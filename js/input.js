@@ -212,7 +212,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',clearHeld);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&isSim()&&(state==='play'||state==='dead'))togglePause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearHeld();if(isSim()&&(state==='play'||state==='dead'))togglePause()}});
 addEventListener('hashchange',()=>{const h=parseHash();if(h&&(h.code!==code||h.fmt!==onlineFmt)){setOnlineFmt(h.fmt,false);setMode('online',false);goOnline(h.code,false)}});
 for(const b of document.querySelectorAll('.pad button')){
   const p=+b.parentElement.dataset.p,k=b.dataset.k;

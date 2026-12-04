@@ -385,19 +385,22 @@ function netUI(){
 }
 function resetNet(){
   ballOwner=0;ballK=0;lastH=-1;rally=0;seenRally=-1;reported=-1;prLast=null;hostPrSeen=null;lastQ={};lastFxBy={};pkLast=null;hostPkSeen=null;
-  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};
+  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};msg.t=0;
 }
 function syncFmt(f){
   if((f==='1v1'||f==='2v2')&&f!==onlineFmt){
     onlineFmt=f;
+    syncCourt();
     if(typeof syncFmtUI==='function')syncFmtUI();
     if(code){try{history.replaceState(null,'',hashStr(code,onlineFmt))}catch(e){}}
+    if(state==='wait'){P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(server),serveY(),0,0,true,0)}
   }
 }
 async function goOnline(c,creator){
   const my=++joinTry;
   if(room){room.leave().catch(()=>{});room=null}
   code=c;role=null;guestSeen=hostSeen=false;waitBack=false;occ=[1,0,0,0];resetNet();
+  syncCourt();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(0),serveY(),0,0,true,0);
   const wantHash=hashStr(c);
   if(location.hash!==wantHash){try{history.replaceState(null,'',wantHash)}catch(e){try{location.hash=wantHash.slice(1)}catch(e2){}}}
   score=[0,0];touches=[0,0];hud();state='wait';netUI();
@@ -465,16 +468,16 @@ function decideRole(){
   if(!h)becomeHost();
   else{
     role=VALID_SLOTS.has(room.slot)?room.slot:(is2v2()?'b1':(g?'watch':'guest'));
-    resetNet();
-    P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
+    resetNet();syncCourt();
+    P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(0),serveY(),0,0,true,0);
     room.presence({role,fmt:onlineFmt,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
     state='wait';hostSeen=true;guestOverlay();
   }
   netUI();
 }
 function becomeHost(){
-  role='host';resetNet();resetPU();score=[0,0];server=0;hud();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
-  ball=newBall(200,230,0,0,true,0);state='wait';
+  role='host';resetNet();resetPU();resetAiStyle();syncCourt();score=[0,0];server=0;hud();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
+  ball=newBall(serveX(0),serveY(),0,0,true,0);state='wait';
   const o=others();
   if(is2v2()){
     occ=[1,0,0,0];
@@ -492,9 +495,9 @@ function hostSwitchFmt(f){
   onlineFmt=f==='2v2'?'2v2':'1v1';
   try{history.replaceState(null,'',hashStr(code,onlineFmt))}catch(e){}
   room.setFmt(onlineFmt);
-  resetNet();resetPU();score=[0,0];server=0;hud();
+  resetNet();resetPU();resetAiStyle();syncCourt();score=[0,0];server=0;hud();
   P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
-  ball=newBall(200,230,0,0,true,0);state='wait';waitBack=false;
+  ball=newBall(serveX(0),serveY(),0,0,true,0);state='wait';waitBack=false;
   const o=others();
   if(is2v2()){
     occ=[1,0,0,0];
@@ -810,13 +813,14 @@ function onlineStep(){
     }
     if(live){
       if(role==='host'){
+        if(state==='play'&&!ball.held)aiObservePos();
         for(let i=0;i<4;i++)if(cool[i]>0)cool[i]--;
         if(sideCool[0]>0)sideCool[0]--;
         if(sideCool[1]>0)sideCool[1]--;
         for(let s=0;s<2;s++){stepBall(.5);for(let i=0;i<4;i++)hitBlob(B4[i],i,false)}
         puCheck();
         const side=ball.x<NX?0:1;
-        if(side!==ballSide){ballSide=side;touches=[0,0];lastSide=-1;aiReroll4()}
+        if(side!==ballSide){aiObserveCross(ballSide);ballSide=side;touches=[0,0];lastSide=-1;aiReroll4()}
       }else{
         if(mi>=0&&cool[mi]>0)cool[mi]--;
         for(let s=0;s<2;s++){

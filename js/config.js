@@ -18,8 +18,9 @@ const CFG_DEFAULT={
 /* Grenzen, damit ein Tippfehler in config.json das Spiel nicht unspielbar macht */
 const CFG_LIMITS={'ball.radius':[6,60],'player.radius':[12,70],'net.height':[20,330],'rules.pointsToWin':[1,99],'rules.winLead':[1,10],'rules.maxTouches':[1,10],
   'powerUps.maxOnField':[0,6],'powerUps.intervalMin':[1,120],'powerUps.intervalMax':[1,120],'powerUps.lifetime':[1,120]};
-const W=800,H=450,G=400,NX=400,NW=5,STEP=1000/60,FPS=60,AIR=89;
-let CFG,NT,R,BR,HITY,GRAV,SPD,MAXS;
+let W=800,H=450,G=400,NX=400;
+const NW=5,STEP=1000/60,FPS=60,AIR=89;
+let CFG,NT,R,BR,HITY,GRAV,SPD,MAXS,courtInit=false;
 const DIFF={};
 const sec=s=>Math.max(1,Math.round(s*FPS));
 function mergeCfg(def,user,path,warn){
@@ -41,6 +42,7 @@ function applyConfig(c){
   if(c.powerUps.intervalMax<c.powerUps.intervalMin)c.powerUps.intervalMax=c.powerUps.intervalMin;
   CFG=c;R=c.player.radius;BR=c.ball.radius;NT=G-c.net.height;HITY=G-R-(R+BR);
   GRAV=c.ball.gravity;SPD=c.ball.hitSpeed;MAXS=[c.ball.maxSpeed,c.ball.dashMaxSpeed,c.ball.fireMaxSpeed];
+  if(courtInit)syncCourt();
   const names={leicht:'Leicht',normal:'Normal',profi:'Profi'};
   for(const k in names){const a=c.ai[k];DIFF[k]={spd:a.speed,err:a.error,react:a.reaction,jump:a.jumpChance,dash:a.dashChance,fire:a.fireChance,name:names[k]}}
 }
@@ -72,7 +74,7 @@ const BLOB_COL=[
 ];
 const SLOTS_2V2=['r1','r2','b1','b2'];
 const SLOT_NAME={host:'Rot',guest:'Blau',r1:'Rot 1',r2:'Rot 2',b1:'Blau 1',b2:'Blau 2',watch:'Zuschauer'};
-const START_X4=[120,275,680,525];
+const START_X4=[175,420,1025,780];
 const RB=['Rot','Blau'],STATES=['wait','intro','play','dead','paused','over'];
 const mk=(x,side,col=side?2:0)=>({x,y:G-R,vx:0,vy:0,side,col,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,pwLvl:0,pwDir:side?-1:1,trail:[]});
 const newBall=(x,y,vx,vy,held,rot)=>({x,y,vx,vy,held,rot,power:0,trail:[],h:0,lt:-1});
@@ -80,9 +82,22 @@ const $=id=>document.getElementById(id);
 let diff='normal',mode='ki',onlineFmt='1v1';
 try{const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m;const f=localStorage.getItem('klecks-fmt');if(f==='1v1'||f==='2v2')onlineFmt=f}catch(e){}
 const is2v2=()=>mode==='online'&&onlineFmt==='2v2';
+const serveX=s=>s?Math.round(NX+NX/2):Math.round(NX/2);
+const serveY=()=>G-170;
+function syncCourt(){
+  if(is2v2()){W=1200;H=675;G=610;NX=600}
+  else{W=800;H=450;G=400;NX=400}
+  if(CFG){
+    const bf=is2v2()?1.1:1;
+    NT=G-CFG.net.height;HITY=G-R-(R+BR);
+    SPD=CFG.ball.hitSpeed*bf;
+    MAXS=[CFG.ball.maxSpeed*bf,CFG.ball.dashMaxSpeed*bf,CFG.ball.fireMaxSpeed*bf];
+  }
+}
+courtInit=true;
 let P=mk(150,0,0),A=mk(640,1,2);
 P.y=G-R-55;P.onG=false;
-let B4=[mk(120,0,0),mk(275,0,1),mk(680,1,2),mk(525,1,3)];
+let B4=[mk(START_X4[0],0,0),mk(START_X4[1],0,1),mk(START_X4[2],1,2),mk(START_X4[3],1,3)];
 const activeBlobs=()=>is2v2()?B4:[P,A];
 let occ=[1,0,0,0];
 let ball=newBall(205,175,3,-4,false,.6);
