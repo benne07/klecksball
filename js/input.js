@@ -86,7 +86,7 @@ function tap(p,dir){
 }
 function triggerDashKey(p){
   const inp=input(mode==='local'?(p?'p2':'p1'):'all');
-  const blob=mode==='local'?(p?A:P):(mode==='online'&&mySide()===1?A:P);
+  const blob=mode==='local'?(p?A:P):(mode==='online'?(myBlob()||P):P);
   const dir=inp.l&&!inp.r?-1:inp.r&&!inp.l?1:(blob.faceDir||(blob.side?-1:1));
   dashReq[p]=dir;
 }
@@ -213,7 +213,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',clearHeld);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&isSim()&&(state==='play'||state==='dead'))togglePause()});
-addEventListener('hashchange',()=>{const c=hashCode();if(c&&c!==code){setMode('online',false);goOnline(c,false)}});
+addEventListener('hashchange',()=>{const h=parseHash();if(h&&(h.code!==code||h.fmt!==onlineFmt)){setOnlineFmt(h.fmt,false);setMode('online',false);goOnline(h.code,false)}});
 for(const b of document.querySelectorAll('.pad button')){
   const p=+b.parentElement.dataset.p,k=b.dataset.k;
   const on=e=>{e.preventDefault();initAudio();if(k!=='j'&&!tch[p][k])tap(p,k==='l'?-1:1);tch[p][k]=true;b.classList.add('on')},off=()=>{tch[p][k]=false;b.classList.remove('on')};
@@ -221,6 +221,8 @@ for(const b of document.querySelectorAll('.pad button')){
   b.addEventListener('contextmenu',e=>e.preventDefault());
 }
 for(const b of document.querySelectorAll('#diffSeg button'))b.addEventListener('click',()=>{setDiff(b.dataset.d);b.blur()});
+for(const b of document.querySelectorAll('#onlineSeg button'))b.addEventListener('click',()=>{b.blur();initAudio();setOnlineFmt(b.dataset.f,true)});
+$('bSwap').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(role==='host')hostRotateTeams();else guestSwapTeam()});
 for(const b of document.querySelectorAll('[data-m]'))b.addEventListener('click',()=>{b.blur();initAudio();if(b.dataset.m!==mode||b.dataset.m==='online'&&!room)setMode(b.dataset.m,true)});
 $('bPause').addEventListener('click',e=>{e.currentTarget.blur();if(state!=='intro'&&state!=='over'&&state!=='wait')togglePause()});
 $('bKeys').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openKeyModal()});

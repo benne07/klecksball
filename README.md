@@ -8,7 +8,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 
 - **Gegen KI**: drei Stufen (Leicht, Normal, Profi).
 - **Zu zweit**: beide an einer Tastatur.
-- **Online**: eins gegen eins (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Läuft direkt auf GitHub Pages oder jedem anderen statischen Webhost.
+- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze auf und Teams lassen sich vor dem Anpfiff wechseln. Läuft direkt auf GitHub Pages oder jedem anderen statischen Webhost.
 
 ## Steuerung
 
@@ -107,4 +107,4 @@ Die Skripte sind normale `<script>`-Dateien ohne Module. So läuft das Spiel auc
 ## Technik in Kürze
 
 - Canvas mit festem 60-Hz-Takt, logische Größe 800 × 450, Töne über die Web Audio API.
-- Online simuliert jeder Browser seinen eigenen Klecks selbst. Den Ball rechnet der Browser, auf dessen Seite er gerade ist. Rot führt Spielstand, Aufschlag und Power-ups. Die gemessene Laufzeit wird vorausgerechnet, damit der Gegner flüssig wirkt.
+- Online simuliert jeder Browser seinen eigenen Klecks selbst. Im 1v1 rechnet den Ball der Browser, auf dessen Seite er gerade ist; im 2v2 führt `Rot 1` den Ball sowie freie KI-Plätze für alle aus, während die Mitspieler ihre Eingaben senden und Treffer lokal vorausberechnen. Die gemessene Laufzeit wird vorausgerechnet, damit alle Kleckse flüssig wirken.

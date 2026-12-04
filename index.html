@@ -33,6 +33,8 @@
 
   <div class="net" id="net" hidden>
     <span id="netS"><i class="dot" id="netD"></i>Verbinde …</span>
+    <div class="slots" id="netSlots" hidden></div>
+    <button type="button" class="btn" id="bSwap" hidden>Team wechseln</button>
     <input id="netL" readonly aria-label="Einladungslink">
     <button type="button" class="btn" id="bCopy">Link kopieren</button>
   </div>
@@ -62,6 +64,10 @@
         <button type="button" id="d-normal" data-d="normal">Normal</button>
         <button type="button" id="d-profi" data-d="profi">Profi</button>
       </div>
+      <div class="seg" id="onlineSeg" role="group" aria-label="Online-Format" hidden>
+        <button type="button" id="f-1v1" data-f="1v1">1v1</button>
+        <button type="button" id="f-2v2" data-f="2v2">2v2</button>
+      </div>
     </div>
     <p class="keys" id="keysA"><kbd>←</kbd> <kbd>→</kbd> oder <kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>↑</kbd> <kbd>W</kbd> oder <kbd>Leertaste</kbd> springen · <kbd>P</kbd> Pause · 2× <kbd>←</kbd> oder <kbd>→</kbd> Dash · in der Luft nochmal springen: Doppelsprung</p>
     <p class="keys" id="keysB" hidden>Rot: <kbd>A</kbd> <kbd>D</kbd> laufen, <kbd>W</kbd> springen · Blau: <kbd>←</kbd> <kbd>→</kbd> laufen, <kbd>↑</kbd> springen · Richtung 2× tippen: Dash · in der Luft nochmal springen: Doppelsprung · <kbd>P</kbd> Pause</p>
@@ -72,7 +78,7 @@
       <button type="button" class="btn" id="bNew">Neues Spiel</button>
     </div>
   </div>
-  <p class="rules">Gewonnen hat, wer zuerst <span id="rWin">15 Punkte</span> mit <span id="rLead">2 Punkten</span> Vorsprung hat. Wer den Punkt macht, schlägt auf: Spring unter den schwebenden Ball, etwas weiter vom Netz entfernt als der Ball. Tippst du eine Richtung zweimal schnell (oder drückst deine Dash-Taste), machst du einen Dash: Triffst du den Ball dabei, fliegt er schneller. Spring und dash in der Luft in den Ball, dann wird er zum Feuerball und explodiert, wenn er im Sand landet. Ein Doppelsprung (in der Luft nochmal springen) zählt wie ein Dash: Triffst du den Ball dabei, fliegt er schneller Richtung Netz.<span id="rPu"> Ab und zu schweben Power-ups über dem Feld: Wer den Ball zuletzt berührt hat und damit eins trifft, bekommt es. Turbo macht dich schneller, die Sprungfeder lässt dich höher springen, mit der Feuerhand wird jeder deiner Schläge ein Feuerball, und Schneckenschleim bremst den Gegner.</span> Online spielt, wer den Link erstellt, Rot; wer ihn öffnet, Blau.</p>
+  <p class="rules">Gewonnen hat, wer zuerst <span id="rWin">15 Punkte</span> mit <span id="rLead">2 Punkten</span> Vorsprung hat. Wer den Punkt macht, schlägt auf: Spring unter den schwebenden Ball, etwas weiter vom Netz entfernt als der Ball. Tippst du eine Richtung zweimal schnell (oder drückst deine Dash-Taste), machst du einen Dash: Triffst du den Ball dabei, fliegt er schneller. Spring und dash in der Luft in den Ball, dann wird er zum Feuerball und explodiert, wenn er im Sand landet. Ein Doppelsprung (in der Luft nochmal springen) zählt wie ein Dash: Triffst du den Ball dabei, fliegt er schneller Richtung Netz.<span id="rPu"> Ab und zu schweben Power-ups über dem Feld: Wer den Ball zuletzt berührt hat und damit eins trifft, bekommt es. Turbo macht dich schneller, die Sprungfeder lässt dich höher springen, mit der Feuerhand wird jeder deiner Schläge ein Feuerball, und Schneckenschleim bremst den Gegner.</span> Online spielt im 1v1, wer den Link erstellt, Rot; wer ihn öffnet, Blau. Im 2v2 treten Team Rot und Team Blau mit bis zu 4 Personen gegeneinander an; freie Plätze übernimmt die KI.</p>
 </main>
 
 <div class="modal" id="keyModal" hidden role="dialog" aria-modal="true" aria-labelledby="keyModalT">

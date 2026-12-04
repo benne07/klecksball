@@ -64,19 +64,33 @@ const WORDS=['null','eine','zwei','drei','vier','fünf','sechs','sieben','acht',
 const numWord=n=>WORDS[n]||String(n);
 const touchesText=()=>`Pro Seite höchstens ${CFG.rules.maxTouches===1?'eine Berührung':numWord(CFG.rules.maxTouches)+' Berührungen'}.`;
 const COL=[{c:'#ff6150',l:'#ffc0b2',d:'#c7362a'},{c:'#6f7bff',l:'#d0d4ff',d:'#3b43c4'}];
+const BLOB_COL=[
+  {c:'#ff6150',l:'#ffc0b2',d:'#c7362a',band:false},
+  {c:'#ff8847',l:'#ffd7b8',d:'#c74f18',band:true},
+  {c:'#6f7bff',l:'#d0d4ff',d:'#3b43c4',band:false},
+  {c:'#33b8e8',l:'#c2f0ff',d:'#1976a8',band:true}
+];
+const SLOTS_2V2=['r1','r2','b1','b2'];
+const SLOT_NAME={host:'Rot',guest:'Blau',r1:'Rot 1',r2:'Rot 2',b1:'Blau 1',b2:'Blau 2',watch:'Zuschauer'};
+const START_X4=[120,275,680,525];
 const RB=['Rot','Blau'],STATES=['wait','intro','play','dead','paused','over'];
-const mk=(x,side)=>({x,y:G-R,vx:0,vy:0,side,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,trail:[]});
+const mk=(x,side,col=side?2:0)=>({x,y:G-R,vx:0,vy:0,side,col,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,pwLvl:0,pwDir:side?-1:1,trail:[]});
 const newBall=(x,y,vx,vy,held,rot)=>({x,y,vx,vy,held,rot,power:0,trail:[],h:0,lt:-1});
 const $=id=>document.getElementById(id);
-let diff='normal',mode='ki';
-try{const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m}catch(e){}
-let P=mk(150,0),A=mk(640,1);
+let diff='normal',mode='ki',onlineFmt='1v1';
+try{const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m;const f=localStorage.getItem('klecks-fmt');if(f==='1v1'||f==='2v2')onlineFmt=f}catch(e){}
+const is2v2=()=>mode==='online'&&onlineFmt==='2v2';
+let P=mk(150,0,0),A=mk(640,1,2);
 P.y=G-R-55;P.onG=false;
+let B4=[mk(120,0,0),mk(275,0,1),mk(680,1,2),mk(525,1,3)];
+const activeBlobs=()=>is2v2()?B4:[P,A];
+let occ=[1,0,0,0];
 let ball=newBall(205,175,3,-4,false,.6);
 let parts=[],bursts=[],rings=[],scorch=[],shake=0,fxId=0,fxLog=[],lastFx=0;
 const dashReq=[0,0],lastTap=[{l:0,r:0},{l:0,r:0}];
-let score=[0,0],touches=[0,0],lastSide=-1,cool=[0,0],server=0,ballSide=0;
+let score=[0,0],touches=[0,0],lastSide=-1,cool=[0,0,0,0],sideCool=[0,0],server=0,ballSide=0;
 let state='intro',prev='play',pauseT=0,t=0,lastW=-1;
 const msg={w:0,b:'',t:0};
 const ai={t:0,tx:620,err:0,off:16,wantJump:false,serveT:0};
+const ai4=Array.from({length:4},()=>({t:0,tx:400,err:0,off:16,wantJump:false,dashFar:false,fire:false,serveT:45}));
 const keys={},tch=[{l:false,r:false,j:false},{l:false,r:false,j:false}];
