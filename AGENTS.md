@@ -16,7 +16,8 @@
 
 ## Git & Workflow
 - **Immer einen Branch erstellen:** Vor jeder Änderung am Code oder an der Konfiguration einen eigenen Git-Branch anlegen (nicht direkt auf `main` arbeiten).
-- **Commits und Pushes abfragen:** Vor jedem `git commit` und `git push` ausdrücklich um Erlaubnis fragen.
+- **Commits abfragen:** Vor jedem `git commit` ausdrücklich um Erlaubnis fragen.
+- **Nicht selbst pushen:** Kein `git push` ausführen – der Benutzer pusht selbst.
 
 ## Testen
 - **Immer testen (inkl. Browser-Test):** Jede Änderung muss vor Abschluss getestet werden – inklusive eines echten Browser-Tests des laufenden Spiels (z. B. Starten des Spiels, Prüfen auf Konsolenfehler und Testen der geänderten Funktion).
