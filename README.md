@@ -20,7 +20,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 | Doppelsprung | in der Luft nochmal springen | in der Luft nochmal springen |
 | Pause | <kbd>P</kbd> | <kbd>P</kbd> |
 
-Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Über den Knopf **Tasten** kannst du alle Steuertasten frei anpassen, eine eigene Dash-Taste festlegen und das Doppeltippen für den Dash an- oder ausschalten. Deine Belegung wird lokal im Browser gespeichert.
+Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Über den Knopf **Einstellungen** kannst du das Theme (Automatisch, Weihnachten oder Strand) wählen, alle Steuertasten frei anpassen, eine eigene Dash-Taste festlegen und das Doppeltippen für den Dash an- oder ausschalten. Deine Einstellungen werden lokal im Browser gespeichert.
 
 ## Regeln und Spezialmoves
 
@@ -54,6 +54,7 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 
 | Eintrag | Bedeutung | Standard |
 |---|---|---|
+| `theme` | Farb- und Karten-Theme: `auto` (bis 27.12. Weihnachten, sonst Strand), `weihnachten` oder `strand` | `auto` |
 | `ball.radius` | Größe des Balls | 22 |
 | `ball.gravity` | wie schnell der Ball fällt | 0.22 |
 | `ball.hitSpeed` | Tempo nach einem normalen Schlag | 9.8 |

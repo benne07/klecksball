@@ -123,39 +123,40 @@ function keysUI(){
   b.append(' · in der Luft nochmal springen: Doppelsprung · ',kbdEl(binds.pause),' Pause');
 }
 
-/* Tastenbelegungs-Dialog */
-const keyModal=$('keyModal'),kMsg=$('kMsg'),kDblTap=$('kDblTap');
+/* Einstellungs-Dialog */
+const settingsModal=$('settingsModal'),kMsg=$('kMsg'),kDblTap=$('kDblTap');
 let listenSlot=null;
 const setKeyMsg=txt=>{kMsg.textContent=txt||''};
 const dashOffWarning=()=>!binds.doubleTapDash&&!binds.p1.dash&&!binds.p2.dash?'Hinweis: Dash ist aktuell weder auf einer Taste noch per Doppeltippen aktiv.':'';
-function renderKeyModal(){
-  for(const b of document.querySelectorAll('#keyModal [data-bind]')){
+function renderSettingsModal(){
+  applyThemeUI();
+  for(const b of document.querySelectorAll('#settingsModal [data-bind]')){
     const slot=b.dataset.bind,code=getBind(slot),isL=listenSlot===slot;
     b.textContent=isL?'Taste drücken …':keyLabel(code);
     b.classList.toggle('listen',isL);
     b.classList.toggle('empty',!isL&&!code);
     b.setAttribute('aria-pressed',isL?'true':'false');
   }
-  for(const b of document.querySelectorAll('#keyModal [data-clear]'))b.hidden=!getBind(b.dataset.clear);
+  for(const b of document.querySelectorAll('#settingsModal [data-clear]'))b.hidden=!getBind(b.dataset.clear);
   kDblTap.checked=!!binds.doubleTapDash;
 }
 function clearHeld(){
   for(const k in keys)keys[k]=false;
   for(const s of tch)s.l=s.r=s.j=false;
 }
-function openKeyModal(){
+function openSettingsModal(){
   clearHeld();
   if(isSim()&&(state==='play'||state==='dead'))togglePause();
-  listenSlot=null;setKeyMsg('');renderKeyModal();
-  keyModal.hidden=false;$('kClose').focus();
+  listenSlot=null;setKeyMsg('');renderSettingsModal();
+  settingsModal.hidden=false;$('kClose').focus();
 }
-function closeKeyModal(){
-  listenSlot=null;keyModal.hidden=true;$('bKeys').focus();
+function closeSettingsModal(){
+  listenSlot=null;settingsModal.hidden=true;$('bSettings').focus();
 }
 function assignKey(e){
   e.preventDefault();e.stopPropagation();
   if(!e.code)return;
-  if(e.code==='Escape'){listenSlot=null;renderKeyModal();setKeyMsg('');return}
+  if(e.code==='Escape'){listenSlot=null;renderSettingsModal();setKeyMsg('');return}
   if(DISALLOWED_KEYS.has(e.code)||/^F\d{1,2}$/.test(e.code)){setKeyMsg('Diese Taste kann nicht belegt werden.');return}
   if(!KEY_NAMES[e.code]&&e.key&&e.key.length===1&&e.key!==' ')binds.labels[e.code]=e.key.toUpperCase();
   const prevCode=getBind(listenSlot);
@@ -169,12 +170,12 @@ function assignKey(e){
       setBind(other.path,prevCode);setBind(listenSlot,e.code);
       msg=`Mit ${other.label} getauscht.`;
     }else{
-      listenSlot=null;renderKeyModal();
+      listenSlot=null;renderSettingsModal();
       setKeyMsg(`„${keyLabel(e.code)}“ ist schon für ${other.label} belegt.`);
       return;
     }
   }else setBind(listenSlot,e.code);
-  listenSlot=null;saveBinds();renderKeyModal();keysUI();
+  listenSlot=null;saveBinds();renderSettingsModal();keysUI();
   if(state==='intro')intro();
   setKeyMsg(msg||dashOffWarning());
 }
@@ -187,9 +188,9 @@ function togglePause(){
 }
 function resume(){state=prev;waitBack=false;hideOv()}
 addEventListener('keydown',e=>{
-  if(!keyModal.hidden){
+  if(!settingsModal.hidden){
     if(listenSlot){assignKey(e);return}
-    if(e.code==='Escape'){e.preventDefault();closeKeyModal()}
+    if(e.code==='Escape'){e.preventDefault();closeSettingsModal()}
     return;
   }
   if(e.target&&e.target.tagName==='INPUT'&&!GAME.includes(e.code))return;
@@ -225,14 +226,15 @@ for(const b of document.querySelectorAll('#onlineSeg button'))b.addEventListener
 $('bSwap').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(role==='host')hostRotateTeams();else guestSwapTeam()});
 for(const b of document.querySelectorAll('[data-m]'))b.addEventListener('click',()=>{b.blur();initAudio();if(b.dataset.m!==mode||b.dataset.m==='online'&&!room)setMode(b.dataset.m,true)});
 $('bPause').addEventListener('click',e=>{e.currentTarget.blur();if(state!=='intro'&&state!=='over'&&state!=='wait')togglePause()});
-$('bKeys').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openKeyModal()});
-$('kClose').addEventListener('click',closeKeyModal);
-$('kDone').addEventListener('click',closeKeyModal);
-keyModal.addEventListener('click',e=>{if(e.target===keyModal)closeKeyModal()});
-for(const b of document.querySelectorAll('#keyModal [data-bind]'))b.addEventListener('click',()=>{listenSlot=listenSlot===b.dataset.bind?null:b.dataset.bind;setKeyMsg(listenSlot?'Drück eine Taste (Esc zum Abbrechen).':'');renderKeyModal()});
-for(const b of document.querySelectorAll('#keyModal [data-clear]'))b.addEventListener('click',()=>{const s=b.dataset.clear;setBind(s,'');if(listenSlot===s)listenSlot=null;saveBinds();renderKeyModal();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning()||'Belegung entfernt.')});
+$('bSettings').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openSettingsModal()});
+$('kClose').addEventListener('click',closeSettingsModal);
+$('kDone').addEventListener('click',closeSettingsModal);
+settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)closeSettingsModal()});
+for(const b of document.querySelectorAll('#themeSeg button'))b.addEventListener('click',()=>{listenSlot=null;initAudio();setTheme(b.dataset.theme,true);renderSettingsModal();setKeyMsg('');b.blur()});
+for(const b of document.querySelectorAll('#settingsModal [data-bind]'))b.addEventListener('click',()=>{listenSlot=listenSlot===b.dataset.bind?null:b.dataset.bind;setKeyMsg(listenSlot?'Drück eine Taste (Esc zum Abbrechen).':'');renderSettingsModal()});
+for(const b of document.querySelectorAll('#settingsModal [data-clear]'))b.addEventListener('click',()=>{const s=b.dataset.clear;setBind(s,'');if(listenSlot===s)listenSlot=null;saveBinds();renderSettingsModal();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning()||'Belegung entfernt.')});
 kDblTap.addEventListener('change',()=>{binds.doubleTapDash=kDblTap.checked;saveBinds();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning())});
-$('kReset').addEventListener('click',()=>{binds=cloneDefaultBinds();listenSlot=null;saveBinds();renderKeyModal();keysUI();if(state==='intro')intro();setKeyMsg('Standardtasten wiederhergestellt.')});
+$('kReset').addEventListener('click',()=>{binds=cloneDefaultBinds();listenSlot=null;saveBinds();themeSaved=false;try{localStorage.removeItem('klecks-theme')}catch(e){}setTheme(CFG.theme||'auto',false);renderSettingsModal();keysUI();if(state==='intro')intro();setKeyMsg('Standardeinstellungen wiederhergestellt.')});
 $('bNew').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(mode==='online')newGame();else{score=[0,0];server=0;hud();intro()}});
 $('bCopy').addEventListener('click',e=>{e.currentTarget.blur();copyLink()});
 const bS=$('bSound');

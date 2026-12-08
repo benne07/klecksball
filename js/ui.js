@@ -36,3 +36,26 @@ function setOnlineFmt(f,user){
   }
 }
 const isSim=()=>mode!=='online'||role==='host';
+
+function applyThemeUI(){
+  const xmas=isChristmas();
+  document.documentElement.dataset.theme=xmas?'weihnachten':'strand';
+  cv.setAttribute('aria-label',xmas
+    ?'Spielfeld: Weihnachtslandschaft mit Lichterketten-Netz, links der rote Klecks mit Weihnachtsmütze, rechts der blaue mit Weihnachtsmütze'
+    :'Spielfeld: Strand mit Netz, links der rote Klecks, rechts der blaue');
+  for(const b of document.querySelectorAll('#themeSeg button'))b.setAttribute('aria-pressed',b.dataset.theme===themePref);
+  const h=$('themeHint');
+  if(h){
+    h.textContent=themePref==='auto'
+      ?(xmas?'Aktiv: Weihnachten (bis 27.12.)':'Aktiv: Strand (Weihnachten bis 27.12.)')
+      :(xmas?'Weihnachtsmap dauerhaft aktiv':'Strandmap dauerhaft aktiv');
+  }
+}
+function setTheme(th,save=true){
+  if(!THEMES.includes(th))return;
+  themePref=th;
+  if(save){themeSaved=true;try{localStorage.setItem('klecks-theme',th)}catch(e){}}
+  applyThemeUI();
+  if(typeof state!=='undefined'&&state==='intro'&&typeof intro==='function')intro();
+}
+applyThemeUI();

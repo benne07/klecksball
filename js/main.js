@@ -25,7 +25,7 @@ function intro(){
     const d2=p2.dash?`, ${keyLabel(p2.dash)} für Dash`:'';
     showOv('Zu zweit',`Rot spielt links mit ${keyLabel(p1.left)}, ${keyLabel(p1.right)} und ${keyLabel(p1.jump)}${d1}, Blau rechts mit ${keyLabel(p2.left)}, ${keyLabel(p2.right)} und ${keyLabel(p2.jump)}${d2}. `+touchesText(),'Anpfiff',newGame);
   }
-  else showOv('Klecksball','Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die KI. '+touchesText(),'Anpfiff',newGame);
+  else showOv('Klecksball',(isChristmas()?'Spiel den Lebkuchenball über das Lichterketten-Netz. Landet er in deinem Schnee, punktet die KI. ':'Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die KI. ')+touchesText(),'Anpfiff',newGame);
 }
 /* Regeltext unter dem Spielfeld an die Einstellungen anpassen */
 function rulesUI(){
@@ -51,7 +51,7 @@ function setMode(m,user){
 function start(){
   syncCourt();
   P=mk(150,0,0);A=mk(640,1,2);P.y=G-R-55;P.onG=false;tgt.P.y=tgt.A.y=G-R;resetBlobs4();
-  resetPU();rulesUI();keysUI();
+  resetPU();rulesUI();keysUI();applyThemeUI();
   setDiff(diff);syncFmtUI();
   const h=parseHash();
   if(h){setOnlineFmt(h.fmt,false);setMode('online',false);goOnline(h.code,false)}

@@ -74,19 +74,31 @@
     <div class="btns">
       <button type="button" class="btn" id="bPause">Pause</button>
       <button type="button" class="btn" id="bSound">Ton: an</button>
-      <button type="button" class="btn" id="bKeys">Tasten</button>
+      <button type="button" class="btn" id="bSettings">Einstellungen</button>
       <button type="button" class="btn" id="bNew">Neues Spiel</button>
     </div>
   </div>
   <p class="rules">Gewonnen hat, wer zuerst <span id="rWin">15 Punkte</span> mit <span id="rLead">2 Punkten</span> Vorsprung hat. Wer den Punkt macht, schlägt auf: Spring unter den schwebenden Ball, etwas weiter vom Netz entfernt als der Ball. Tippst du eine Richtung zweimal schnell (oder drückst deine Dash-Taste), machst du einen Dash: Triffst du den Ball dabei, fliegt er schneller. Spring und dash in der Luft in den Ball, dann wird er zum Feuerball und explodiert, wenn er im Sand landet. Ein Doppelsprung (in der Luft nochmal springen) zählt wie ein Dash: Triffst du den Ball dabei, fliegt er schneller Richtung Netz.<span id="rPu"> Ab und zu schweben Power-ups über dem Feld: Wer den Ball zuletzt berührt hat und damit eins trifft, bekommt es. Turbo macht dich schneller, die Sprungfeder lässt dich höher springen, mit der Feuerhand wird jeder deiner Schläge ein Feuerball, und Schneckenschleim bremst den Gegner.</span> Online spielt im 1v1, wer den Link erstellt, Rot; wer ihn öffnet, Blau. Im 2v2 treten Team Rot und Team Blau mit bis zu 4 Personen gegeneinander an; freie Plätze übernimmt die KI.</p>
 </main>
 
-<div class="modal" id="keyModal" hidden role="dialog" aria-modal="true" aria-labelledby="keyModalT">
+<div class="modal" id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsModalT">
   <div class="modal-card">
     <div class="modal-head">
-      <h2 id="keyModalT">Tastenbelegung</h2>
+      <h2 id="settingsModalT">Einstellungen</h2>
       <button type="button" class="modal-x" id="kClose" aria-label="Schließen">×</button>
     </div>
+    <section class="theme-box" aria-labelledby="themeHead">
+      <div class="theme-head">
+        <h3 id="themeHead">Theme</h3>
+        <span class="theme-hint" id="themeHint"></span>
+      </div>
+      <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Theme auswählen">
+        <button type="button" data-theme="auto">Automatisch</button>
+        <button type="button" data-theme="weihnachten">Weihnachten</button>
+        <button type="button" data-theme="strand">Strand</button>
+      </div>
+    </section>
+    <h3 class="modal-sub">Tastenbelegung</h3>
     <p class="modal-hint">Klick auf eine Taste und drück die gewünschte neue Taste (<kbd>Esc</kbd> bricht ab). Gegen die KI und online funktionieren beide Seiten.</p>
     <div class="key-grid">
       <section class="key-col">
