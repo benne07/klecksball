@@ -5,9 +5,11 @@
    TYPE Lilita One für Titel und Zahlen, Nunito für Text
    LAYOUT Titel und Spielstand in einer Zeile, darunter das Feld so groß wie möglich, Modus und Steuerung darunter; Handy: Touch-Tasten unter dem Feld */
 :root{color-scheme:dark;--bg:#0b3340;--deep:#072530;--rim:#0f4a58;--ink:#f6f1e7;--muted:#a9c7cf;--me:#ff6150;--ki:#8a93ff;--sun:#ffd65a;--card:#fffaf0;--cardink:#0b3340}
+:root[data-theme="weihnachten"]{--bg:#11263d;--deep:#0a192b;--rim:#1f4668;--muted:#b6cee4}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#11505f 0%,var(--bg) 55%,var(--deep) 100%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+:root[data-theme="weihnachten"] body{background:radial-gradient(120% 80% at 50% 0%,#1d4368 0%,var(--bg) 55%,var(--deep) 100%)}
 main{max-width:1180px;margin:0 auto;padding:14px max(16px,3vw) 22px;display:flex;flex-direction:column;gap:12px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
 h1{font:400 clamp(32px,5vw,46px)/1.05 'Lilita One',Impact,sans-serif;margin:0;letter-spacing:-.01em}
@@ -20,7 +22,9 @@ h1{font:400 clamp(32px,5vw,46px)/1.05 'Lilita One',Impact,sans-serif;margin:0;le
 .bump{animation:bump .45s ease-out}
 @keyframes bump{40%{transform:scale(1.35)}}
 .court{position:relative;width:100%;max-width:max(320px,calc((100svh - 230px)*16/9));margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 0 0 6px var(--rim),0 18px 40px rgba(0,0,0,.35)}
+:root[data-theme="weihnachten"] .court{box-shadow:0 0 0 6px var(--rim),0 18px 40px rgba(0,0,0,.45)}
 canvas{display:block;width:100%;aspect-ratio:16/9;touch-action:none;background:#5ec4f5}
+:root[data-theme="weihnachten"] canvas{background:#163661}
 .ov{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start;padding-top:4.5%}
 .ov[hidden]{display:none}
 .card{width:min(38%,380px);background:var(--card);color:var(--cardink);border-radius:18px;padding:16px 18px 18px;box-shadow:0 10px 30px rgba(7,37,48,.3)}
@@ -81,7 +85,14 @@ kbd{font:800 13px/1 Nunito,sans-serif;background:var(--deep);border:1px solid va
 .modal-x:hover{filter:brightness(1.2)}
 .modal-hint{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.4}
 .key-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:12px}
-.key-col,.key-gen{background:var(--deep);border:2px solid var(--rim);border-radius:14px;padding:12px}
+.key-col,.key-gen,.theme-box{background:var(--deep);border:2px solid var(--rim);border-radius:14px;padding:12px}
+.theme-box{margin-bottom:10px;padding:10px 12px}
+.theme-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px}
+.theme-box h3,.modal-sub{font:400 20px/1.1 'Lilita One',Impact,sans-serif;margin:0}
+.modal-sub{margin:0 0 6px}
+.theme-hint{color:var(--muted);font-size:13px;font-weight:700}
+.theme-seg{width:100%}
+.theme-seg button{flex:1 1 auto;padding:0 10px}
 .key-col h3{font:400 20px/1.1 'Lilita One',Impact,sans-serif;margin:0 0 8px}
 .me-h{color:var(--me)}
 .ki-h{color:var(--ki)}
@@ -102,5 +113,5 @@ kbd{font:800 13px/1 Nunito,sans-serif;background:var(--deep);border:1px solid va
 .modal-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .modal-ok{width:auto;min-width:120px;padding:0 22px}
 @media (pointer:coarse){.pad{display:grid}.keys{display:none}}
-@media (max-width:700px){.ov{align-items:center;padding-top:0;background:rgba(7,37,48,.45)}.card{width:min(90%,330px);padding:12px 14px 14px}.card h2{font-size:24px}.card p{font-size:14px;margin-bottom:10px}.side b{font-size:36px}.modal-card{padding:14px}.key-grid{grid-template-columns:1fr}}
+@media (max-width:700px){.ov{align-items:center;padding-top:0;background:rgba(7,37,48,.45)}.card{width:min(90%,330px);padding:12px 14px 14px}.card h2{font-size:24px}.card p{font-size:14px;margin-bottom:10px}.side b{font-size:36px}.modal-card{padding:14px}.key-grid{grid-template-columns:1fr}.theme-seg button{font-size:13px;padding:0 6px}}
 @media (prefers-reduced-motion:reduce){.bump{animation:none}}

@@ -3,7 +3,9 @@
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 /* Einstellungen: Standardwerte hier, config.json im Spielordner überschreibt sie beim Start (siehe README).
    Geschwindigkeiten in Pixel pro Bild (60 Bilder pro Sekunde), Zeiten in Sekunden, Größen in Pixel */
+const THEMES=['auto','strand','weihnachten'];
 const CFG_DEFAULT={
+  theme:'auto',
   ball:{radius:22,gravity:.22,hitSpeed:9.8,maxSpeed:12.5,dashFactor:1.4,dashMaxSpeed:15.5,fireFactor:1.8,fireMaxSpeed:19.5},
   player:{radius:34,runSpeed:6,gravity:.5,jumpSpeed:11.8,doubleJumpSpeed:10.5,dashSpeed:13,dashDuration:.23,dashCooldown:.75},
   net:{height:150},
@@ -31,17 +33,25 @@ function mergeCfg(def,user,path,warn){
     if(d&&typeof d==='object')out[k]=mergeCfg(d,v,p+'.',warn);
     else if(v===undefined)out[k]=d;
     else if(typeof v!==typeof d||typeof v==='number'&&!(Number.isFinite(v)&&v>=0)){warn.push(p);out[k]=d}
+    else if(p==='theme'&&!THEMES.includes(v)){warn.push(p);out[k]=d}
     else{const l=CFG_LIMITS[p];out[k]=l?Math.min(l[1],Math.max(l[0],v)):v;if(out[k]!==v)warn.push(`${p} (auf ${out[k]} begrenzt)`)}
   }
   for(const k in u)if(!(k in def)&&!k.startsWith('_'))warn.push(path+k+' (unbekannt)');
   return out;
 }
+function isChristmasDate(d=new Date()){return d.getMonth()===11&&d.getDate()<=27}
+let themePref='auto',themeSaved=false;
+try{const th=localStorage.getItem('klecks-theme');if(THEMES.includes(th)){themePref=th;themeSaved=true}}catch(e){}
+const activeTheme=()=>themePref==='auto'?(isChristmasDate()?'weihnachten':'strand'):themePref;
+const isChristmas=()=>activeTheme()==='weihnachten';
 function applyConfig(c){
   c.rules.pointsToWin=Math.round(c.rules.pointsToWin);c.rules.winLead=Math.round(c.rules.winLead);
   c.rules.maxTouches=Math.round(c.rules.maxTouches);c.powerUps.maxOnField=Math.round(c.powerUps.maxOnField);
   if(c.powerUps.intervalMax<c.powerUps.intervalMin)c.powerUps.intervalMax=c.powerUps.intervalMin;
   CFG=c;R=c.player.radius;BR=c.ball.radius;NT=G-c.net.height;HITY=G-R-(R+BR);
   GRAV=c.ball.gravity;SPD=c.ball.hitSpeed;MAXS=[c.ball.maxSpeed,c.ball.dashMaxSpeed,c.ball.fireMaxSpeed];
+  if(!themeSaved)themePref=THEMES.includes(c.theme)?c.theme:'auto';
+  if(typeof applyThemeUI==='function')applyThemeUI();
   if(courtInit)syncCourt();
   const names={leicht:'Leicht',normal:'Normal',profi:'Profi'};
   for(const k in names){const a=c.ai[k];DIFF[k]={spd:a.speed,err:a.error,react:a.reaction,jump:a.jumpChance,dash:a.dashChance,fire:a.fireChance,name:names[k]}}

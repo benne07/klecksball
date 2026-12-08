@@ -1,4 +1,5 @@
 {
+  "theme": "auto",
   "ball": {
     "radius": 22,
     "gravity": 0.22,
