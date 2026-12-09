@@ -10,7 +10,7 @@ function resetRally(){
   P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
   ball=newBall(serveX(server),serveY(),0,0,true,0);
   touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
-  ai.serveT=45;ai.t=0;aiReroll();aiReroll4();state='play';
+  ai.serveT=45;ai.t=0;aiReroll();aiReroll4();clearReact();state='play';
   if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;sendNow=true}
 }
 function newGame(){
@@ -19,9 +19,15 @@ function newGame(){
   score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();
 }
 const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
-function point(w,why){
+function startReact(w,ry){
+  react.w=w?1:0;react.max=REACT_DUR;react.t=REACT_DUR;react.id++;
+  if(ry!==undefined)react.ry=ry;
+}
+function clearReact(){react.t=0;react.ry=-1}
+function point(w,why,ground=false){
   score[w]++;server=w;state='dead';pauseT=85;hud(w);
   msg.w=w;msg.b=why;msg.t=85;
+  if(ground)startReact(w,typeof rally!=='undefined'?rally:-1);else clearReact();
   sfx(w===0||mode!=='ki'?660:220,.3,'triangle',.2);
 }
 function winText(w){
@@ -120,7 +126,7 @@ function stepBall(h){
     if(state==='play'&&ownBall()){
       const fire=ball.power===2;
       fx(fire?'boom':'thud',ball.x,G);
-      scoreTo(ball.x<NX?1:0,fire?'Feuerball eingeschlagen!':(isChristmas()?'Der Ball liegt im Schnee':'Der Ball liegt im Sand'));
+      scoreTo(ball.x<NX?1:0,fire?'Feuerball eingeschlagen!':(isChristmas()?'Der Ball liegt im Schnee':'Der Ball liegt im Sand'),true);
     }
     ball.power=0;ball.vy=-Math.abs(ball.vy)*.45;ball.vx*=.7;
   }
@@ -143,6 +149,7 @@ function update(){
   if(side!==ballSide){if(mode==='ki')aiObserveCross(ballSide);ballSide=side;touches=[0,0];lastSide=-1;if(side===1)aiReroll()}
   ball.rot+=ball.vx*.025;
   if(msg.t>0)msg.t--;
+  if(react.t>0)react.t--;
   fxStep();
   if(state==='dead'&&--pauseT<=0)afterPoint();
 }

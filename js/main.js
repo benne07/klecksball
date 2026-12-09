@@ -18,6 +18,7 @@ function frame(ts){
 
 /* Modus */
 function intro(){
+  clearReact();
   state='intro';
   if(mode==='local'){
     const p1=binds.p1,p2=binds.p2;
@@ -44,7 +45,7 @@ function setMode(m,user){
   syncFmtUI();netUI();
   if(m!=='online'){try{localStorage.setItem('klecks-mode',m)}catch(e){}}
   if(m==='online'){if(user)goOnline(newCode(),true);return}
-  if(user){P=mk(150,0,0);A=mk(640,1,2);P.y=G-R-55;P.onG=false;ball=newBall(205,175,3,-4,false,.6);score=[0,0];server=0;hud();intro()}
+  if(user){clearReact();P=mk(150,0,0);A=mk(640,1,2);P.y=G-R-55;P.onG=false;ball=newBall(205,175,3,-4,false,.6);score=[0,0];server=0;hud();intro()}
 }
 
 /* Start */

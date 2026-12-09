@@ -135,6 +135,8 @@ const dashReq=[0,0],lastTap=[{l:0,r:0},{l:0,r:0}];
 let score=[0,0],touches=[0,0],lastSide=-1,cool=[0,0,0,0],sideCool=[0,0],server=0,ballSide=0;
 let state='intro',prev='play',pauseT=0,t=0,lastW=-1;
 const msg={w:0,b:'',t:0};
+const REACT_DUR=85;
+const react={w:0,t:0,max:REACT_DUR,id:0,ry:-1};
 const ai={t:0,tx:620,err:0,off:16,wantJump:false,serveT:0};
 const ai4=Array.from({length:4},()=>({t:0,tx:400,err:0,off:16,wantJump:false,dashFar:false,fire:false,serveT:45}));
 const keys={},tch=[{l:false,r:false,j:false},{l:false,r:false,j:false}];
