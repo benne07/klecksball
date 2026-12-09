@@ -84,12 +84,14 @@ function hitBlob(b,idx=b.side,predictOnly=false){
   ball.x=b.x+nx*m;ball.y=b.y+ny*m;
   if(cool[idx]>0&&ball.power>0){cool[idx]=12;return false}
   if(!predictOnly&&is2v2()&&sideCool[b.side]>0){cool[idx]=6;return false}
-  const hand=effOn(b.side,'fire')&&!(b.pw>0);
-  const pwr=hand?2:b.pw>0?(b.pwLvl||(b.onG?1:2)):0;
+  const fireBuff=effOn(b.side,'fire');
+  const airFire=b.pw>0&&!b.pwLvl&&!b.onG;
+  const pwr=fireBuff||airFire?2:(b.pw>0?1:0);
   if(pwr===0){ball.vx=nx*SPD+b.vx*.25;ball.vy=ny*SPD+Math.min(b.vy,0)*.15}
   else{
-    const dir=hand?(b.side?-1:1):b.pwDir||b.dashDir,S=SPD*(pwr===2?CFG.ball.fireFactor:CFG.ball.dashFactor);
-    const hx=pwr===2?dir:nx*.5+dir*.8,hy=pwr===2?(ball.y<NT-30?.15:-.35):Math.min(ny,-.3),l=Math.hypot(hx,hy);
+    const dir=b.pw>0?(b.pwDir||b.dashDir):Math.max(-1,Math.min(1,nx*2+(Math.abs(b.vx)>.5?Math.sign(b.vx)*.5:0)));
+    const S=SPD*(pwr===2?CFG.ball.fireFactor:CFG.ball.dashFactor);
+    const hx=airFire?dir:nx*.5+dir*.8,hy=airFire?(ball.y<NT-30?.15:-.35):Math.min(ny,-.3),l=Math.hypot(hx,hy)||1;
     ball.vx=hx/l*S;ball.vy=hy/l*S;if(!predictOnly)b.pw=0;
   }
   ball.power=pwr;ball.held=false;b.sq=Math.max(b.sq,.5);
