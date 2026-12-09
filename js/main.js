@@ -57,5 +57,6 @@ function start(){
   if(h){setOnlineFmt(h.fmt,false);setMode('online',false);goOnline(h.code,false)}
   else{setMode(mode,false);intro()}
   requestAnimationFrame(frame);
+  if(!playerName)openNameModal();
 }
 loadConfig().then(start);

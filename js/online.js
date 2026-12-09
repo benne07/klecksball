@@ -353,11 +353,12 @@ function renderSlots(){
   el.textContent='';
   const mi=myBlobIdx();
   for(let i=0;i<4;i++){
-    const s=SLOTS_2V2[i],me=i===mi,bot=!occ[i];
+    const s=SLOTS_2V2[i],me=i===mi,bot=!occ[i],who=i===0?'host':s;
     const b=document.createElement('span');
     b.className=`slot c${i}`+(me?' me':'')+(bot?' bot':'');
     const d=document.createElement('i');d.className='sdot';
-    b.append(d,SLOT_NAME[s]+(me?' (du)':bot?' (KI)':''));
+    const lbl=me?(playerName?`${playerName} (du)`:`${SLOT_NAME[s]} (du)`):bot?`${SLOT_NAME[s]} (AI)`:(peerNames[who]||SLOT_NAME[s]);
+    b.append(d,lbl);
     el.append(b);
   }
 }
@@ -383,9 +384,10 @@ function netUI(){
   names();
   $('bNew').disabled=$('bPause').disabled=mode==='online'&&role!=='host';
 }
+function resetPeerNames(){peerNames={host:'',guest:'',r2:'',b1:'',b2:''}}
 function resetNet(){
   ballOwner=0;ballK=0;lastH=-1;rally=0;seenRally=-1;reported=-1;prLast=null;hostPrSeen=null;lastQ={};lastFxBy={};pkLast=null;hostPkSeen=null;
-  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};msg.t=0;
+  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};msg.t=0;resetPeerNames();
 }
 function syncFmt(f){
   if((f==='1v1'||f==='2v2')&&f!==onlineFmt){
@@ -470,7 +472,7 @@ function decideRole(){
     role=VALID_SLOTS.has(room.slot)?room.slot:(is2v2()?'b1':(g?'watch':'guest'));
     resetNet();syncCourt();
     P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(0),serveY(),0,0,true,0);
-    room.presence({role,fmt:onlineFmt,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
+    room.presence({role,fmt:onlineFmt,nm:playerName,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
     state='wait';hostSeen=true;guestOverlay();
   }
   netUI();
@@ -513,7 +515,7 @@ function hostSwitchFmt(f){
 function hostRotateTeams(){
   if(mode!=='online'||role!=='host'||!room||!canSwap())return;
   room.rotateTeams();
-  occ=[1,0,0,0];guestSeen=false;lastQ={};lastFxBy={};rttBy={};
+  occ=[1,0,0,0];guestSeen=false;lastQ={};lastFxBy={};rttBy={};resetPeerNames();
   resetBlobs4();room.presence(payload()).catch(()=>{});
   if(state==='wait')hostOverlay();
   netUI();
@@ -577,7 +579,7 @@ function applyRemoteBlob(b,g,arr,frames){
   }
 }
 function payload(){
-  const s=mySide(),p={role,fmt:onlineFmt,q:++seq,fx:fxLog},tn=performance.now();
+  const s=mySide(),p={role,fmt:onlineFmt,nm:playerName,q:++seq,fx:fxLog},tn=performance.now();
   p.ts=Math.round(tn);
   if(is2v2()){
     if(role==='host'){
@@ -586,7 +588,7 @@ function payload(){
       p.em=em;
       p.bs=B4.map(blobPack);
       p.bl={o:0,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc0:touches[0],tc1:touches[1],lt:ball.lt};
-      p.g={fmt:'2v2',occ,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+      p.g={fmt:'2v2',occ,nms:[playerName,occ[1]?peerNames.r2:'',occ[2]?peerNames.b1:'',occ[3]?peerNames.b2:''],st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
     }else{
       if(lastRemTs.host!=null){p.et=lastRemTs.host;p.eh=Math.round(tn-lastRemRecv.host)}
       const mb=myBlob();if(mb)p.me=blobPack(mb);
@@ -639,6 +641,14 @@ function applyGame(g){
     const next=g.occ.map(x=>x?1:0);
     if(next.some((v,i)=>v!==occ[i])){occ=next;netUI()}
   }
+  if(Array.isArray(g.nms)&&g.nms.length===4){
+    const keys4=['host','r2','b1','b2'];let nmChanged=false;
+    for(let i=0;i<4;i++){
+      const v=occ[i]?sanitizeRemoteName(g.nms[i]):'';
+      if(peerNames[keys4[i]]!==v){peerNames[keys4[i]]=v;nmChanged=true}
+    }
+    if(nmChanged){names();renderSlots()}
+  }
   const sc=[at(g.sc,0),at(g.sc,1)];
   if(sc[0]!==score[0]||sc[1]!==score[1]){const w=sc[0]>score[0]?0:sc[1]>score[1]?1:null;score=sc;hud(w);if(w!=null)sfx(660,.3,'triangle',.2)}
   server=num(g.sv)?1:0;
@@ -673,6 +683,13 @@ function onRemote(p,who){
     }
   }
   if(Number.isFinite(p.ts)){lastRemTs[who]=p.ts;lastRemRecv[who]=tn}
+  if(typeof p.nm==='string'){
+    const nm=sanitizeRemoteName(p.nm);
+    if(peerNames[who]!==nm){
+      peerNames[who]=nm;names();renderSlots();
+      if(role==='host'&&is2v2())sendNow=true;
+    }
+  }
   if(is2v2()){
     if(who==='host'&&role!=='host'){
       if(p.g&&typeof p.g==='object')applyGame(p.g);
@@ -726,7 +743,7 @@ function netTick(ts){
       for(let i=1;i<4;i++)nextOcc[i]=o.some(p=>p.presence.role===SLOTS_2V2[i])?1:0;
       let dropped=false,joined=false;
       for(let i=1;i<4;i++){
-        if(occ[i]&&!nextOcc[i]){dropped=true;const s=SLOTS_2V2[i];delete lastQ[s];delete lastFxBy[s];delete rttBy[s]}
+        if(occ[i]&&!nextOcc[i]){dropped=true;const s=SLOTS_2V2[i];delete lastQ[s];delete lastFxBy[s];delete rttBy[s];peerNames[s]=''}
         if(!occ[i]&&nextOcc[i])joined=true;
       }
       if(dropped||joined){
@@ -746,12 +763,12 @@ function netTick(ts){
     const has=o.some(p=>p.presence.role==='host');
     if(has!==hostSeen){
       hostSeen=has;
-      if(!has){lastQ.host=undefined;lastFxBy.host=undefined;reported=-1}
+      if(!has){lastQ.host=undefined;lastFxBy.host=undefined;reported=-1;peerNames.host=''}
       guestOverlay();netUI();
     }
     if(VALID_SLOTS.has(room.slot)&&room.slot!==role){
       role=room.slot;resetNet();P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();
-      room.presence({role,fmt:onlineFmt,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
+      room.presence({role,fmt:onlineFmt,nm:playerName,q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
       guestOverlay();netUI();
     }
   }
@@ -782,7 +799,7 @@ function onGuest(has){
     if(state==='wait')hostOverlay();
     else if(waitBack)showOv('Blau ist zurück',`Stand ${score[0]} : ${score[1]}.`,'Weiter',resume);
   }else{
-    lastQ.guest=undefined;lastFxBy.guest=undefined;
+    lastQ.guest=undefined;lastFxBy.guest=undefined;peerNames.guest='';names();
     if(state==='play'||state==='dead'){prev=state;state='paused';waitBack=true;showOv('Blau ist weg','Das Spiel wartet, bis Blau die Seite wieder offen hat.',null)}
     else if(state==='wait')hostOverlay();
     else if(state==='paused'&&waitBack)showOv('Blau ist weg','Das Spiel wartet, bis Blau die Seite wieder offen hat.',null);

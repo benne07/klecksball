@@ -87,6 +87,17 @@
       <h2 id="settingsModalT">Einstellungen</h2>
       <button type="button" class="modal-x" id="kClose" aria-label="Schließen">×</button>
     </div>
+    <section class="name-box" aria-labelledby="nameSetHead">
+      <div class="theme-head">
+        <h3 id="nameSetHead">Spielername</h3>
+        <span class="theme-hint">Max. 16 Zeichen · nicht „AI“</span>
+      </div>
+      <form class="name-row" id="setNameForm" novalidate>
+        <input type="text" class="name-input" id="setNameInput" maxlength="16" autocomplete="nickname" placeholder="Dein Name" aria-label="Spielername">
+        <button type="submit" class="btn" id="setNameSave">Speichern</button>
+      </form>
+      <p class="key-msg name-set-msg" id="setNameMsg" aria-live="polite"></p>
+    </section>
     <section class="theme-box" aria-labelledby="themeHead">
       <div class="theme-head">
         <h3 id="themeHead">Theme</h3>
@@ -128,6 +139,20 @@
       <button type="button" class="btn" id="kReset">Zurücksetzen</button>
       <button type="button" class="go modal-ok" id="kDone">Fertig</button>
     </div>
+  </div>
+</div>
+
+<div class="modal name-modal" id="nameModal" hidden role="dialog" aria-modal="true" aria-labelledby="nameModalT">
+  <div class="modal-card name-card">
+    <div class="modal-head">
+      <h2 id="nameModalT">Spielername</h2>
+    </div>
+    <p class="modal-hint">Wähle deinen Spielernamen. Er wird lokal gespeichert und über deinem Klecks angezeigt. Der Name „AI“ ist für Bots reserviert.</p>
+    <form id="nameForm" novalidate>
+      <input type="text" class="name-input" id="nameInput" maxlength="16" autocomplete="nickname" placeholder="Dein Name" aria-label="Spielername" required>
+      <p class="key-msg" id="nameMsg" aria-live="polite"></p>
+      <button type="submit" class="go name-go">Speichern</button>
+    </form>
   </div>
 </div>
 

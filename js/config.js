@@ -86,11 +86,25 @@ const SLOTS_2V2=['r1','r2','b1','b2'];
 const SLOT_NAME={host:'Rot',guest:'Blau',r1:'Rot 1',r2:'Rot 2',b1:'Blau 1',b2:'Blau 2',watch:'Zuschauer'};
 const START_X4=[175,420,1025,780];
 const RB=['Rot','Blau'],STATES=['wait','intro','play','dead','paused','over'];
+const NAME_KEY='klecks-name',NAME_MAX=16;
+function validatePlayerName(raw){
+  const clean=typeof raw==='string'?raw.trim().replace(/\s+/g,' '):'';
+  if(!clean)return{ok:false,name:'',error:'Bitte gib einen Spielernamen ein.'};
+  if(clean.length>NAME_MAX)return{ok:false,name:'',error:`Höchstens ${NAME_MAX} Zeichen erlaubt.`};
+  if(clean.toLowerCase()==='ai')return{ok:false,name:'',error:'Der Name „AI“ ist für Bots reserviert.'};
+  return{ok:true,name:clean,error:''};
+}
+const sanitizeRemoteName=raw=>{const v=validatePlayerName(raw);return v.ok?v.name:''};
 const mk=(x,side,col=side?2:0)=>({x,y:G-R,vx:0,vy:0,side,col,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,pwLvl:0,pwDir:side?-1:1,trail:[]});
 const newBall=(x,y,vx,vy,held,rot)=>({x,y,vx,vy,held,rot,power:0,trail:[],h:0,lt:-1});
 const $=id=>document.getElementById(id);
-let diff='normal',mode='ki',onlineFmt='1v1';
-try{const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m;const f=localStorage.getItem('klecks-fmt');if(f==='1v1'||f==='2v2')onlineFmt=f}catch(e){}
+let diff='normal',mode='ki',onlineFmt='1v1',playerName='',peerNames={host:'',guest:'',r2:'',b1:'',b2:''};
+try{
+  const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;
+  const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m;
+  const f=localStorage.getItem('klecks-fmt');if(f==='1v1'||f==='2v2')onlineFmt=f;
+  const nm=validatePlayerName(localStorage.getItem(NAME_KEY));if(nm.ok)playerName=nm.name;
+}catch(e){}
 const is2v2=()=>mode==='online'&&onlineFmt==='2v2';
 const serveX=s=>s?Math.round(NX+NX/2):Math.round(NX/2);
 const serveY=()=>G-170;

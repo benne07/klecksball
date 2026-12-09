@@ -125,9 +125,21 @@ function keysUI(){
 
 /* Einstellungs-Dialog */
 const settingsModal=$('settingsModal'),kMsg=$('kMsg'),kDblTap=$('kDblTap');
+const nameModal=$('nameModal'),nameForm=$('nameForm'),nameInput=$('nameInput'),nameMsg=$('nameMsg');
+const setNameForm=$('setNameForm'),setNameInput=$('setNameInput'),setNameMsg=$('setNameMsg');
 let listenSlot=null;
 const setKeyMsg=txt=>{kMsg.textContent=txt||''};
 const dashOffWarning=()=>!binds.doubleTapDash&&!binds.p1.dash&&!binds.p2.dash?'Hinweis: Dash ist aktuell weder auf einer Taste noch per Doppeltippen aktiv.':'';
+function openNameModal(){
+  clearHeld();
+  nameInput.value='';
+  nameMsg.textContent='';
+  nameModal.hidden=false;
+  nameInput.focus();
+}
+function closeNameModal(){
+  nameModal.hidden=true;
+}
 function renderSettingsModal(){
   applyThemeUI();
   for(const b of document.querySelectorAll('#settingsModal [data-bind]')){
@@ -147,7 +159,9 @@ function clearHeld(){
 function openSettingsModal(){
   clearHeld();
   if(isSim()&&(state==='play'||state==='dead'))togglePause();
-  listenSlot=null;setKeyMsg('');renderSettingsModal();
+  listenSlot=null;setKeyMsg('');
+  setNameInput.value=playerName;setNameMsg.textContent='';
+  renderSettingsModal();
   settingsModal.hidden=false;$('kClose').focus();
 }
 function closeSettingsModal(){
@@ -188,6 +202,7 @@ function togglePause(){
 }
 function resume(){state=prev;waitBack=false;hideOv()}
 addEventListener('keydown',e=>{
+  if(!nameModal.hidden)return;
   if(!settingsModal.hidden){
     if(listenSlot){assignKey(e);return}
     if(e.code==='Escape'){e.preventDefault();closeSettingsModal()}
@@ -227,8 +242,30 @@ $('bSwap').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(ro
 for(const b of document.querySelectorAll('[data-m]'))b.addEventListener('click',()=>{b.blur();initAudio();if(b.dataset.m!==mode||b.dataset.m==='online'&&!room)setMode(b.dataset.m,true)});
 $('bPause').addEventListener('click',e=>{e.currentTarget.blur();if(state!=='intro'&&state!=='over'&&state!=='wait')togglePause()});
 $('bSettings').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openSettingsModal()});
+nameForm.addEventListener('submit',e=>{
+  e.preventDefault();initAudio();
+  const res=setPlayerName(nameInput.value);
+  if(!res.ok){nameMsg.textContent=res.error;nameInput.focus();return}
+  nameMsg.textContent='';closeNameModal();
+});
+nameInput.addEventListener('input',()=>{nameMsg.textContent=''});
+setNameForm.addEventListener('submit',e=>{
+  e.preventDefault();listenSlot=null;initAudio();
+  const res=setPlayerName(setNameInput.value);
+  if(!res.ok){setNameMsg.textContent=res.error;setNameInput.focus();return}
+  setNameInput.value=res.name;setNameMsg.textContent='Spielername gespeichert.';
+});
+setNameInput.addEventListener('input',()=>{setNameMsg.textContent=''});
 $('kClose').addEventListener('click',closeSettingsModal);
-$('kDone').addEventListener('click',closeSettingsModal);
+$('kDone').addEventListener('click',()=>{
+  const raw=setNameInput.value.trim().replace(/\s+/g,' ');
+  if(raw!==playerName){
+    const res=setPlayerName(setNameInput.value);
+    if(!res.ok){setNameMsg.textContent=res.error;setNameInput.focus();return}
+    setNameInput.value=res.name;
+  }
+  closeSettingsModal();
+});
 settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)closeSettingsModal()});
 for(const b of document.querySelectorAll('#themeSeg button'))b.addEventListener('click',()=>{listenSlot=null;initAudio();setTheme(b.dataset.theme,true);renderSettingsModal();setKeyMsg('');b.blur()});
 for(const b of document.querySelectorAll('#settingsModal [data-bind]'))b.addEventListener('click',()=>{listenSlot=listenSlot===b.dataset.bind?null:b.dataset.bind;setKeyMsg(listenSlot?'Drück eine Taste (Esc zum Abbrechen).':'');renderSettingsModal()});
