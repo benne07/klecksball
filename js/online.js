@@ -20,7 +20,7 @@ const PEER_OPTS={
 const VALID_SLOTS=new Set(['guest','watch','r2','b1','b2']);
 let peerLibPromise=null;
 let room=null,role=null,code='',guestSeen=false,hostSeen=false,seq=0,lastSend=0,waitBack=false,joinTry=0,sendNow=false;
-let ballOwner=0,ballK=0,lastH=-1,rally=0,seenRally=-1,reported=-1,prN=0,prLast=null,hostPrSeen=null,lastQ={},lastFxBy={};
+let ballOwner=0,ballK=0,lastH=-1,rally=0,seenRally=-1,seenReactId=0,reported=-1,prN=0,prLast=null,hostPrSeen=null,lastQ={},lastFxBy={};
 let predLockUntil=0,predHitH=-1,matchId='',matchSeq=0;
 const ballOff={x:0,y:0};
 /* Laufzeitmessung: jeder sendet seine Uhrzeit mit und spiegelt die zuletzt empfangene zurück */
@@ -386,8 +386,8 @@ function netUI(){
 }
 function resetPeerNames(){peerNames={host:'',guest:'',r2:'',b1:'',b2:''}}
 function resetNet(){
-  ballOwner=0;ballK=0;lastH=-1;rally=0;seenRally=-1;reported=-1;prLast=null;hostPrSeen=null;lastQ={};lastFxBy={};pkLast=null;hostPkSeen=null;
-  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};msg.t=0;matchId='';matchSeq=0;resetPeerNames();
+  ballOwner=0;ballK=0;lastH=-1;rally=0;seenRally=-1;seenReactId=0;reported=-1;prLast=null;hostPrSeen=null;lastQ={};lastFxBy={};pkLast=null;hostPkSeen=null;
+  predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};msg.t=0;clearReact();matchId='';matchSeq=0;resetPeerNames();
 }
 const nextOnlineMatchId=()=>`${code||'lokal'}-${++matchSeq}-${newCode().slice(0,4)}`;
 function syncFmt(f){
@@ -557,9 +557,12 @@ function copyLink(){
 }
 
 /* Punkte: Rot vergibt sie selbst, Blau meldet Fehler auf seiner Seite (Ball im Sand, vier Berührungen) an Rot */
-function scoreTo(w,why){
-  if(mode!=='online'||role==='host'){point(w,why);return}
-  if(!is2v2()&&role==='guest'&&reported!==rally){reported=rally;prN++;prLast=[prN,w,why,rally];sendNow=true}
+function scoreTo(w,why,ground=false){
+  if(mode!=='online'||role==='host'){point(w,why,ground);return}
+  if(!is2v2()&&role==='guest'&&reported!==rally){
+    reported=rally;prN++;prLast=[prN,w,why,rally,ground?1:0];sendNow=true;
+    if(ground)startReact(w,rally);
+  }
 }
 
 /* Was gesendet wird: der eigene Klecks, der Ball (mit Besitzer und Wechselzähler), Effekte; Rot zusätzlich den Spielstand */
@@ -589,7 +592,7 @@ function payload(){
       p.em=em;
       p.bs=B4.map(blobPack);
       p.bl={o:0,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc0:touches[0],tc1:touches[1],lt:ball.lt};
-      p.g={fmt:'2v2',occ,nms:[playerName,occ[1]?peerNames.r2:'',occ[2]?peerNames.b1:'',occ[3]?peerNames.b2:''],st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+      p.g={fmt:'2v2',occ,nms:[playerName,occ[1]?peerNames.r2:'',occ[2]?peerNames.b1:'',occ[3]?peerNames.b2:''],st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
     }else{
       if(lastRemTs.host!=null){p.et=lastRemTs.host;p.eh=Math.round(tn-lastRemRecv.host)}
       const mb=myBlob();if(mb)p.me=blobPack(mb);
@@ -602,7 +605,7 @@ function payload(){
     p.me=blobPack(s?A:P);
     p.bl={o:ballOwner,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc:touches[s],lt:ball.lt};
   }
-  if(role==='host')p.g={fmt:'1v1',mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+  if(role==='host')p.g={fmt:'1v1',mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
   if(role==='guest'){p.pr=prLast;p.pk=pkLast}
   return p;
 }
@@ -657,11 +660,22 @@ function applyGame(g){
   const ry=num(g.ry);
   if(ry!==seenRally){
     seenRally=ry;rally=ry;
+    clearReact();
     if(role!=='host'){
       if(is2v2()){resetBlobs4();touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];dashReq[0]=0;predLockUntil=0}
       else if(role==='guest'){A=mk(625,1,2);touches=[0,0];lastSide=-1;cool=[0,0,0,0];dashReq[0]=0}
     }
   }
+  const st=STATES.includes(g.st)?g.st:'wait';
+  if(Array.isArray(g.rx)){
+    const rid=num(g.rx[0]),rw=at(g.rx,1)?1:0,rt=Math.max(0,Math.min(REACT_DUR,at(g.rx,2)));
+    if(rid!==seenReactId){
+      seenReactId=rid;
+      if(!(react.t>0&&react.ry===ry&&react.w===rw)){
+        react.w=rw;react.max=REACT_DUR;react.t=rt;react.ry=ry;
+      }
+    }
+  }else if(g.rx===null&&st!=='dead')clearReact();
   if(Array.isArray(g.pu)){
     const old=new Map(pups.map(q=>[q.id,q]));
     pups=g.pu.filter(Array.isArray).slice(0,4).map(a=>{const id=at(a,0),k=PUK[at(a,1)]||'turbo',o=old.get(id),q=o||{id,k,x:0,y:0,a:0};q.k=k;q.x=at(a,2);q.y=at(a,3);if(Math.abs(q.a-at(a,4))>6)q.a=at(a,4);return q});
@@ -669,7 +683,6 @@ function applyGame(g){
   }
   if(Array.isArray(g.ef))eff=[0,1].map(s=>[0,1,2,3].map(i=>Math.max(0,Math.min(600,at(g.ef[s],i)))));
   if(typeof g.mid==='string')matchId=g.mid.slice(0,64);
-  const st=STATES.includes(g.st)?g.st:'wait';
   if(st!==state){
     state=st;
     guestOverlay();
@@ -727,7 +740,7 @@ function onRemote(p,who){
     if(p.bl&&typeof p.bl==='object'){onBall(p.bl,from);if(from!==mySide())touches[from]=Math.max(0,Math.min(4,num(p.bl.tc)))}
     if(who==='guest'&&role==='host'&&Array.isArray(p.pr)){
       const n=num(p.pr[0]);
-      if(n!==hostPrSeen){hostPrSeen=n;if(state==='play'&&num(p.pr[3])===rally&&num(p.pr[1])===0)point(0,String(p.pr[2]??'').slice(0,60))}
+      if(n!==hostPrSeen){hostPrSeen=n;if(state==='play'&&num(p.pr[3])===rally&&num(p.pr[1])===0)point(0,String(p.pr[2]??'').slice(0,60),p.pr.length>=5?!!p.pr[4]:true)}
     }
     if(who==='guest'&&role==='host'&&Array.isArray(p.pk)){
       const n=num(p.pk[0]);
@@ -859,6 +872,7 @@ function onlineStep(){
     else if(live){for(const q of pups)q.a++;for(const e of eff)for(let i=0;i<4;i++)if(e[i]>0)e[i]--}
     ballOff.x*=.8;ballOff.y*=.8;
     if(msg.t>0)msg.t--;
+    if(live&&react.t>0)react.t--;
     fxStep();
     if(role==='host'&&state==='dead'&&--pauseT<=0)afterPoint();
     return;
@@ -885,6 +899,7 @@ function onlineStep(){
   else if(live){for(const q of pups)q.a++;for(const e of eff)for(let i=0;i<4;i++)if(e[i]>0)e[i]--}
   ballOff.x*=.8;ballOff.y*=.8;
   if(msg.t>0)msg.t--;
+  if(live&&react.t>0)react.t--;
   fxStep();
   if(role==='host'&&state==='dead'&&--pauseT<=0)afterPoint();
 }
