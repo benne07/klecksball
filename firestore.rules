@@ -22,6 +22,24 @@ rules_version = '2';
 //   - lastMatchId : string    (Pflicht, 1..64 Zeichen; muss sich bei neuem Match ändern)
 //   - updatedAt   : timestamp (Pflicht, muss exakt request.time entsprechen)
 //
+// Collection: users
+// Dokument-ID: {uid} (entspricht request.auth.uid eines per E-Mail/Passwort registrierten Nutzers)
+// Erlaubte Felder (exakt 5 Pflichtfelder, keine Zusatzfelder zulässig):
+//   - username    : string    (Pflicht, unveränderlich, 1..16 Zeichen, getrimmt >= 1 Zeichen,
+//                              nicht 'ai' unabhängig von Groß-/Kleinschreibung)
+//   - usernameKey : string    (Pflicht, unveränderlich, exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
+//   - avatarColor : string    (Pflicht, einer von ['coral', 'orange', 'blue', 'cyan', 'sun', 'mint'])
+//   - createdAt   : timestamp (Pflicht, unveränderlich, bei Create == request.time)
+//   - updatedAt   : timestamp (Pflicht, muss bei Create und Update exakt request.time entsprechen)
+//
+// Collection: usernames
+// Dokument-ID: {usernameKey} (exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
+// Erlaubte Felder (exakt 3 Pflichtfelder, keine Zusatzfelder zulässig):
+//   - uid       : string    (Pflicht, muss exakt request.auth.uid entsprechen)
+//   - username  : string    (Pflicht, 1..16 Zeichen, getrimmt >= 1 Zeichen,
+//                            nicht 'ai' unabhängig von Groß-/Kleinschreibung)
+//   - createdAt : timestamp (Pflicht, muss exakt request.time entsprechen)
+//
 // Hinweis zur späteren Backend-Migration:
 // Bei einer Umstellung auf ein eigenes Backend (z. B. Cloud Functions mit
 // Firebase Admin SDK, das Security Rules umgeht) können in leaderboard_1v1/{uid}
@@ -43,6 +61,24 @@ service cloud.firestore {
     // Prüft, ob der angemeldete Benutzer Eigentümer des Dokuments ({uid}) ist.
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Prüft, ob ein registrierter Benutzer (E-Mail/Passwort oder per
+    // linkWithCredential hochgestufter anonymer Nutzer mit synthetischer E-Mail)
+    // angemeldet ist.
+    function isRegisteredUser() {
+      return request.auth != null && (
+        request.auth.token.firebase.sign_in_provider == 'password' ||
+        (
+          request.auth.token.email is string &&
+          request.auth.token.email.matches('^u\\.[0-9a-f]{32}@users\\.klecksball\\.app$')
+        )
+      );
+    }
+
+    // Prüft, ob der angemeldete registrierte Benutzer Eigentümer des Dokuments ({uid}) ist.
+    function isRegisteredOwner(userId) {
+      return isRegisteredUser() && request.auth.uid == userId;
     }
 
     // Prüft, ob alle erforderlichen Felder im Zieldokument vorhanden sind.
@@ -158,6 +194,134 @@ service cloud.firestore {
 
       // Löschen von Leaderboard-Einträgen durch Clients dauerhaft sperren.
       allow delete: if false;
+    }
+
+    // ========================================================================
+    // Domänen-Validatoren für Spielerkonten (users & usernames)
+    // ========================================================================
+
+    // Prüft einen gültigen Spielernamen (1..16 Zeichen, getrimmt nicht leer, nicht 'ai').
+    function isValidAccountUsername(username) {
+      return username is string &&
+             username.size() >= 1 &&
+             username.size() <= 16 &&
+             username.trim().size() >= 1 &&
+             username.lower() != 'ai' &&
+             username.trim().lower() != 'ai';
+    }
+
+    // Prüft einen gültigen Username-Schlüssel (exakt 32 Kleinbuchstaben-Hexzeichen).
+    function isValidUsernameKey(usernameKey) {
+      return usernameKey is string &&
+             usernameKey.size() == 32 &&
+             usernameKey.matches('^[0-9a-f]{32}$');
+    }
+
+    // Prüft eine zulässige Avatar-Farbe aus der festen Farbpalette.
+    function isValidAvatarColor(color) {
+      return color is string &&
+             color in ['coral', 'orange', 'blue', 'cyan', 'sun', 'mint'];
+    }
+
+    // Gemeinsame Schema-, Typ- und Bereichsprüfung für users/{uid} (Create UND Update).
+    function isValidUserProfile(data) {
+      let allowedFields = [
+        'username',
+        'usernameKey',
+        'avatarColor',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             isValidAccountUsername(data.username) &&
+             isValidUsernameKey(data.usernameKey) &&
+             isValidAvatarColor(data.avatarColor) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // Validierung für das erstmalige Anlegen eines Benutzerprofils.
+    function isValidUserProfileCreate(data) {
+      return isValidUserProfile(data) &&
+             data.createdAt == request.time;
+    }
+
+    // Validierung für Profil-Updates: nur avatarColor und updatedAt dürfen sich ändern;
+    // username, usernameKey und createdAt bleiben dauerhaft unveränderlich.
+    function isValidUserProfileUpdate(newData, oldData) {
+      return isValidUserProfile(newData) &&
+             newData.diff(oldData).affectedKeys().hasOnly(['avatarColor', 'updatedAt']) &&
+             newData.username == oldData.username &&
+             newData.usernameKey == oldData.usernameKey &&
+             newData.createdAt == oldData.createdAt;
+    }
+
+    // Validierung für eine Namensreservierung unter usernames/{usernameKey}.
+    function isValidUsernameReservation(data) {
+      let allowedFields = [
+        'uid',
+        'username',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             isValidAccountUsername(data.username) &&
+             data.createdAt is timestamp &&
+             data.createdAt == request.time;
+    }
+
+    // ========================================================================
+    // Collection-Regeln: users/{uid}
+    // ========================================================================
+
+    match /users/{uid} {
+      // Profil-Dokument darf nur vom registrierten Eigentümer direkt gelesen werden.
+      allow get: if isRegisteredOwner(uid);
+
+      // Keine Listenabfragen auf Benutzerprofile erlauben.
+      allow list: if false;
+
+      // Anlage nur durch den registrierten Eigentümer mit vollständig validem Schema.
+      allow create: if isRegisteredOwner(uid) &&
+                       isValidUserProfileCreate(request.resource.data);
+
+      // Aktualisierung nur durch den registrierten Eigentümer;
+      // username, usernameKey und createdAt sind unveränderlich.
+      allow update: if isRegisteredOwner(uid) &&
+                       isValidUserProfileUpdate(request.resource.data, resource.data);
+
+      // Löschen von Benutzerprofilen durch Clients sperren.
+      allow delete: if false;
+    }
+
+    // ========================================================================
+    // Collection-Regeln: usernames/{usernameKey}
+    // ========================================================================
+
+    match /usernames/{usernameKey} {
+      // Einzelabruf nur für registrierte Nutzer und nur für eigene Reservierungen
+      // (verhindert Enumeration fremder UIDs/Namen).
+      allow get: if isRegisteredUser() &&
+                   resource != null &&
+                   resource.data.uid == request.auth.uid;
+
+      // Keine Listenabfragen auf Reservierungen erlauben.
+      allow list: if false;
+
+      // Reservierung darf nur von registrierten Nutzern unter gültigem 32-Hex-Key
+      // für die eigene UID angelegt werden.
+      allow create: if isRegisteredUser() &&
+                       isValidUsernameKey(usernameKey) &&
+                       isValidUsernameReservation(request.resource.data);
+
+      // Änderungen und Löschungen an Namensreservierungen durch Clients sperren.
+      allow update, delete: if false;
     }
 
     // ========================================================================

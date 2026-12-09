@@ -8,7 +8,10 @@ function hideOv(){if(typeof hideMatchLeaderboardInOverlay==='function')hideMatch
 ovB.addEventListener('click',()=>{initAudio();ovB.blur();if(ovAction)ovAction()});
 const sEl=[$('sMe'),$('sKi')];
 function hud(w){sEl[0].textContent=score[0];sEl[1].textContent=score[1];if(w!=null){const e=sEl[w];e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
-function setPlayerName(raw){
+function setPlayerName(raw,opts){
+  if(typeof isAccountSignedIn==='function'&&isAccountSignedIn()&&!(opts&&opts.fromAccount)){
+    return{ok:false,name:playerName,error:'Spielername wird über dein Konto verwaltet.'};
+  }
   const res=validatePlayerName(raw);
   if(!res.ok)return res;
   playerName=res.name;
