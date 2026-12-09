@@ -18,6 +18,13 @@
       <span class="colon">:</span>
       <span class="side ki"><b id="sKi">0</b> <span id="n1">KI</span></span>
     </div>
+    <div class="acct-bar" id="acctBar">
+      <div class="acct-guest" id="acctGuest">
+        <button type="button" class="btn acct-btn" id="bLogin">Anmelden</button>
+        <button type="button" class="btn acct-btn acct-reg" id="bRegister">Registrieren</button>
+      </div>
+      <button type="button" class="avatar-btn" id="bAvatar" hidden aria-label="Mein Konto"></button>
+    </div>
   </div>
 
   <div class="court">
@@ -108,7 +115,7 @@
     <section class="name-box" aria-labelledby="nameSetHead">
       <div class="theme-head">
         <h3 id="nameSetHead">Spielername</h3>
-        <span class="theme-hint">Max. 16 Zeichen · nicht „AI“</span>
+        <span class="theme-hint" id="nameSetHint">Max. 16 Zeichen · nicht „AI“</span>
       </div>
       <form class="name-row" id="setNameForm" novalidate>
         <input type="text" class="name-input" id="setNameInput" maxlength="16" autocomplete="nickname" placeholder="Dein Name" aria-label="Spielername">
@@ -171,6 +178,13 @@
       <p class="key-msg" id="nameMsg" aria-live="polite"></p>
       <button type="submit" class="go name-go">Speichern</button>
     </form>
+    <div class="name-alt">
+      <p class="name-alt-txt">Oder optional mit Konto (für spätere Errungenschaften):</p>
+      <div class="name-alt-btns">
+        <button type="button" class="btn acct-btn" id="nameToLogin">Anmelden</button>
+        <button type="button" class="btn acct-btn acct-reg" id="nameToReg">Registrieren</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -198,10 +212,74 @@
   </div>
 </div>
 
+<div class="modal auth-modal" id="authModal" hidden role="dialog" aria-modal="true" aria-labelledby="authModalT">
+  <div class="modal-card auth-card">
+    <div class="modal-head">
+      <h2 id="authModalT">Anmelden</h2>
+      <button type="button" class="modal-x" id="authClose" aria-label="Schließen">×</button>
+    </div>
+    <div class="seg auth-tabs" role="tablist" aria-label="Kontoaktion">
+      <button type="button" role="tab" data-auth-tab="login" aria-pressed="true">Anmelden</button>
+      <button type="button" role="tab" data-auth-tab="register" aria-pressed="false">Registrieren</button>
+    </div>
+    <p class="modal-hint" id="authHint">Melde dich mit deinem Spielernamen und Passwort an.</p>
+    <form id="authForm" novalidate>
+      <label class="auth-field">
+        <span>Spielername</span>
+        <input type="text" class="name-input" id="authNameInput" maxlength="16" autocomplete="username" placeholder="Dein Spielername" required>
+      </label>
+      <p class="auth-note" id="authReuseNote" hidden aria-live="polite"></p>
+      <label class="auth-field">
+        <span>Passwort</span>
+        <div class="auth-pass-wrap">
+          <input type="password" class="name-input" id="authPassInput" minlength="6" maxlength="128" autocomplete="current-password" placeholder="Mindestens 6 Zeichen" required>
+          <button type="button" class="btn auth-eye" id="authPassToggle" aria-pressed="false">Zeigen</button>
+        </div>
+      </label>
+      <label class="auth-field" id="authPass2Wrap" hidden>
+        <span>Passwort wiederholen</span>
+        <input type="password" class="name-input" id="authPass2Input" minlength="6" maxlength="128" autocomplete="new-password" placeholder="Passwort bestätigen">
+      </label>
+      <p class="key-msg" id="authMsg" aria-live="polite"></p>
+      <button type="submit" class="go name-go" id="authSubmit">Anmelden</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal prof-modal" id="profileModal" hidden role="dialog" aria-modal="true" aria-labelledby="profileModalT">
+  <div class="modal-card prof-card">
+    <div class="modal-head">
+      <h2 id="profileModalT">Mein Konto</h2>
+      <button type="button" class="modal-x" id="profClose" aria-label="Schließen">×</button>
+    </div>
+    <div class="prof-head">
+      <div class="prof-avatar" id="profAvatar"></div>
+      <div class="prof-meta">
+        <div class="prof-name" id="profName">Spieler</div>
+        <span class="prof-badge">Angemeldet</span>
+      </div>
+    </div>
+    <div class="prof-box">
+      <span class="prof-label">Avatar-Farbe</span>
+      <div class="prof-colors" id="profColors" role="group" aria-label="Avatar-Farbe wählen"></div>
+    </div>
+    <div class="prof-ach">
+      <strong>Errungenschaften · Bald verfügbar</strong>
+      <p>Dein Konto ist aktiv und für kommende Errungenschaften vorbereitet.</p>
+    </div>
+    <p class="key-msg name-set-msg" id="profMsg" aria-live="polite"></p>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-danger" id="bLogout">Abmelden</button>
+      <button type="button" class="go modal-ok" id="profDone">Schließen</button>
+    </div>
+  </div>
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/leaderboard.js"></script>
+<script src="js/account.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/input.js"></script>

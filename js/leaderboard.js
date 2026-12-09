@@ -71,6 +71,7 @@ async function ensureAppAndDb(){
     firebaseAppReady=true;
   }
   const auth=firebase.auth();
+  if(typeof bindAccountAuthListener==='function')bindAccountAuthListener(auth);
   if(auth.currentUser)lbUid=auth.currentUser.uid;
   return{db:firebase.firestore(),auth,uid:lbUid};
 }
@@ -105,18 +106,22 @@ async function ensureFirestoreRead(){
 
 async function ensureFirebase(){
   const res=await ensureAppAndDb();
+  if(res.auth.currentUser){
+    lbUid=res.auth.currentUser.uid;
+    return{db:res.db,auth:res.auth,uid:lbUid};
+  }
   const hydrated=await waitForAuthHydration(res.auth);
-  if(hydrated){
-    lbUid=hydrated.uid;
+  const activeUser=res.auth.currentUser||hydrated;
+  if(activeUser){
+    lbUid=activeUser.uid;
     return{db:res.db,auth:res.auth,uid:lbUid};
   }
   if(!firebaseAuthPromise){
     firebaseAuthPromise=res.auth.signInAnonymously().then(cred=>{
       lbUid=cred&&cred.user?cred.user.uid:'';
       return lbUid;
-    }).catch(err=>{
+    }).finally(()=>{
       firebaseAuthPromise=null;
-      throw err;
     });
   }
   const uid=await firebaseAuthPromise;
@@ -234,6 +239,14 @@ function getActiveLbUid(){
     }
   }catch(e){}
   return lbUid;
+}
+
+function syncLeaderboardAuthState(newUid){
+  lbUid=newUid||'';
+  firebaseAuthPromise=null;
+  lbCache.selfRow=null;
+  if(lbCache.overVisible)renderOverlayLeaderboard();
+  if(isBoardModalOpen()&&lbCache.hasLoaded)renderBoardModalFromCache();
 }
 
 function createLbCell(tag,cls,text){

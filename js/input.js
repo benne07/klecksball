@@ -151,6 +151,7 @@ function renderSettingsModal(){
   }
   for(const b of document.querySelectorAll('#settingsModal [data-clear]'))b.hidden=!getBind(b.dataset.clear);
   kDblTap.checked=!!binds.doubleTapDash;
+  if(typeof syncSettingsNameAccountState==='function')syncSettingsNameAccountState();
 }
 function clearHeld(){
   for(const k in keys)keys[k]=false;
@@ -162,6 +163,7 @@ function openSettingsModal(){
   listenSlot=null;setKeyMsg('');
   setNameInput.value=playerName;setNameMsg.textContent='';
   renderSettingsModal();
+  if(typeof syncSettingsNameAccountState==='function')syncSettingsNameAccountState();
   settingsModal.hidden=false;$('kClose').focus();
 }
 function closeSettingsModal(){
@@ -203,6 +205,14 @@ function togglePause(){
 function resume(){state=prev;waitBack=false;hideOv()}
 addEventListener('keydown',e=>{
   if(!nameModal.hidden)return;
+  if(typeof isAuthModalOpen==='function'&&isAuthModalOpen()){
+    if(e.code==='Escape'){e.preventDefault();closeAuthModal()}
+    return;
+  }
+  if(typeof isProfileModalOpen==='function'&&isProfileModalOpen()){
+    if(e.code==='Escape'){e.preventDefault();closeProfileModal()}
+    return;
+  }
   if(typeof isBoardModalOpen==='function'&&isBoardModalOpen()){
     if(e.code==='Escape'){e.preventDefault();closeBoardModal()}
     return;
