@@ -1,14 +1,15 @@
 /* Klecksball – Online-1v1-Bestenliste über Cloud Firestore (Standard Edition) */
 
 const FIREBASE_VER='10.14.1';
+const LB_REFRESH_COOLDOWN_MS=20000;
 const FIREBASE_SCRIPTS=[
   `https://www.gstatic.com/firebasejs/${FIREBASE_VER}/firebase-app-compat.js`,
   `https://www.gstatic.com/firebasejs/${FIREBASE_VER}/firebase-auth-compat.js`,
   `https://www.gstatic.com/firebasejs/${FIREBASE_VER}/firebase-firestore-compat.js`
 ];
 
-let firebaseSdkPromise=null,firebaseAppReady=false,firebaseAuthPromise=null;
-let lbUid='',lbIndexWarned=false;
+let firebaseSdkPromise=null,firebaseAppReady=false,firebaseAuthPromise=null,firebaseAuthHydrated=false;
+let lbUid='',lbIndexWarned=false,lbLastFetchAt=0,lbCooldownTimer=null;
 const recordedMatchIds=new Set();
 const lbCache={rows:[],selfRow:null,status:'',hasLoaded:false,overVisible:false};
 
@@ -62,7 +63,7 @@ function getFirebaseOptions(){
   return opt;
 }
 
-async function ensureFirestoreRead(){
+async function ensureAppAndDb(){
   if(!isFirebaseConfigured())throw new Error('firebase-unconfigured');
   await loadFirebaseSDK();
   if(!firebaseAppReady){
@@ -71,22 +72,42 @@ async function ensureFirestoreRead(){
   }
   const auth=firebase.auth();
   if(auth.currentUser)lbUid=auth.currentUser.uid;
-  else if(!firebaseAuthPromise){
-    firebaseAuthPromise=auth.signInAnonymously().then(cred=>{
-      lbUid=cred&&cred.user?cred.user.uid:'';
-      return lbUid;
-    }).catch(()=>{
-      firebaseAuthPromise=null;
-      return'';
-    });
-  }
   return{db:firebase.firestore(),auth,uid:lbUid};
 }
 
+async function waitForAuthHydration(auth){
+  if(auth.currentUser){
+    firebaseAuthHydrated=true;
+    lbUid=auth.currentUser.uid;
+    return auth.currentUser;
+  }
+  if(firebaseAuthHydrated)return null;
+  return new Promise(resolve=>{
+    let done=false;
+    let unsub=()=>{};
+    const finish=user=>{
+      if(done)return;
+      done=true;
+      firebaseAuthHydrated=true;
+      if(user)lbUid=user.uid;
+      try{unsub()}catch(e){}
+      resolve(user||null);
+    };
+    unsub=auth.onAuthStateChanged(finish,()=>finish(null));
+  });
+}
+
+async function ensureFirestoreRead(){
+  const res=await ensureAppAndDb();
+  await waitForAuthHydration(res.auth);
+  return{db:res.db,auth:res.auth,uid:lbUid};
+}
+
 async function ensureFirebase(){
-  const res=await ensureFirestoreRead();
-  if(res.auth.currentUser){
-    lbUid=res.auth.currentUser.uid;
+  const res=await ensureAppAndDb();
+  const hydrated=await waitForAuthHydration(res.auth);
+  if(hydrated){
+    lbUid=hydrated.uid;
     return{db:res.db,auth:res.auth,uid:lbUid};
   }
   if(!firebaseAuthPromise){
@@ -260,13 +281,32 @@ function renderLbRows(tbody,rows,highlightUid,{limitRows=0,extraSelf=null}={}){
   }
 }
 
-function describeLbError(err){
+function describeLbError(err,action='load'){
   const code=err&&err.code?String(err.code):'';
   const msg=err&&err.message?String(err.message):'';
   if(msg==='firebase-unconfigured')return'Firebase ist in config.json noch nicht eingerichtet (siehe README).';
+  if(code==='auth/admin-restricted-operation'||code==='auth/operation-not-allowed'||code==='auth/configuration-not-found'){
+    return'Anonyme Anmeldung ist in Firebase Authentication noch nicht aktiviert.';
+  }
+  if(code==='auth/unauthorized-domain')return'Diese Domain ist in Firebase Authentication nicht freigegeben.';
+  if(code==='auth/operation-not-supported-in-this-environment'){
+    return'Anmeldung in dieser Umgebung nicht unterstützt (bitte über Webserver/HTTPS öffnen).';
+  }
+  if(code==='auth/network-request-failed'||code==='unavailable'||msg.includes('Skript konnte nicht geladen werden')){
+    return'Bestenliste gerade nicht erreichbar (offline?).';
+  }
   if(code==='permission-denied')return'Zugriff von Firestore-Regeln abgelehnt.';
-  if(code==='unavailable'||msg.includes('Skript konnte nicht geladen werden'))return'Bestenliste gerade nicht erreichbar (offline?).';
-  return'Bestenliste konnte nicht geladen werden.';
+  if(code==='failed-precondition')return'Firestore-Index wird noch aufgebaut – bitte kurz warten.';
+  if(code==='resource-exhausted')return'Tageslimit der Bestenliste erreicht – bitte später erneut versuchen.';
+  const base=action==='save'?'Ergebnis konnte nicht gespeichert werden':'Bestenliste konnte nicht geladen werden';
+  return code?`${base} (${code}).`:`${base}.`;
+}
+
+function logLbWarn(prefix,err){
+  if(err&&err.message==='firebase-unconfigured')return;
+  const code=err&&err.code?`[${err.code}] `:'';
+  const msg=err&&err.message?err.message:String(err||'');
+  console.warn(`${prefix} ${code}${msg}`.trim());
 }
 
 function renderOverlayLeaderboard(){
@@ -323,7 +363,29 @@ async function fetchLeaderboardSnapshot(){
   lbCache.rows=rows;
   lbCache.selfRow=selfRow;
   lbCache.hasLoaded=true;
+  lbLastFetchAt=Date.now();
   return{rows,selfRow,uid};
+}
+
+function lbCooldownRemaining(){
+  if(!lbCache.hasLoaded||!lbLastFetchAt)return 0;
+  return Math.max(0,LB_REFRESH_COOLDOWN_MS-(Date.now()-lbLastFetchAt));
+}
+
+function syncRefreshButtonCooldown(){
+  const refreshBtn=$('lbRefresh');
+  if(!refreshBtn)return;
+  if(lbCooldownTimer){clearTimeout(lbCooldownTimer);lbCooldownTimer=null}
+  const rem=lbCooldownRemaining();
+  if(rem>0){
+    const secs=Math.ceil(rem/1000);
+    refreshBtn.disabled=true;
+    refreshBtn.textContent=`Aktualisieren (${secs} s)`;
+    lbCooldownTimer=setTimeout(syncRefreshButtonCooldown,250);
+  }else{
+    refreshBtn.disabled=false;
+    refreshBtn.textContent='Aktualisieren';
+  }
 }
 
 async function onOnline1v1MatchOver(winnerSide,scoreRed,scoreBlue,mid){
@@ -346,8 +408,8 @@ async function onOnline1v1MatchOver(winnerSide,scoreRed,scoreBlue,mid){
       if(savedUid)lbUid=savedUid;
     }catch(err){
       recordedMatchIds.delete(effMid);
-      if(!err||err.message!=='firebase-unconfigured')console.warn('Bestenliste: Ergebnis konnte nicht gespeichert werden.',err);
-      saveError=describeLbError(err);
+      logLbWarn('Bestenliste: Ergebnis konnte nicht gespeichert werden.',err);
+      saveError=describeLbError(err,'save');
     }
   }
 
@@ -360,11 +422,12 @@ async function onOnline1v1MatchOver(winnerSide,scoreRed,scoreBlue,mid){
       lbCache.status=pos>=0?`Dein Rang: #${pos+1} · ${selfRow.wins} ${selfRow.wins===1?'Sieg':'Siege'} · Ø ${formatAvg(selfRow.avgPoints)} Tore`:'';
     }else lbCache.status='';
   }catch(err){
-    if(!err||err.message!=='firebase-unconfigured')console.warn('Bestenliste: Laden fehlgeschlagen.',err);
+    logLbWarn('Bestenliste: Laden fehlgeschlagen.',err);
     lbCache.hasLoaded=false;
-    lbCache.status=saveError||describeLbError(err);
+    lbCache.status=saveError||describeLbError(err,'load');
   }
   renderOverlayLeaderboard();
+  syncRefreshButtonCooldown();
 }
 
 function isBoardModalOpen(){
@@ -372,34 +435,48 @@ function isBoardModalOpen(){
   return Boolean(m&&!m.hidden);
 }
 
-async function loadBoardModal(){
+function renderBoardModalFromCache(){
+  const statusEl=$('lbStatus'),tbody=$('lbBody'),meEl=$('lbMe');
+  if(!statusEl||!tbody)return;
+  const rows=lbCache.rows,selfRow=lbCache.selfRow,uid=getActiveLbUid();
+  meEl.hidden=true;
+  if(!rows.length){
+    tbody.textContent='';
+    statusEl.textContent='Noch keine Online-1v1-Matches gespielt.';
+    return;
+  }
+  renderLbRows(tbody,rows,uid);
+  statusEl.textContent=`Top ${rows.length} im Online-1v1`;
+  if(selfRow){
+    const pos=rows.findIndex(r=>r.id===uid);
+    const rankStr=pos>=0?`Platz #${pos+1}`:'außerhalb der Top 50';
+    meEl.textContent=`Deine Statistik: ${rankStr} · ${selfRow.wins} ${selfRow.wins===1?'Sieg':'Siege'} · Ø ${formatAvg(selfRow.avgPoints)} Tore`;
+    meEl.hidden=false;
+  }
+}
+
+async function loadBoardModal(force=false){
   const statusEl=$('lbStatus'),tbody=$('lbBody'),meEl=$('lbMe'),refreshBtn=$('lbRefresh');
   if(!statusEl||!tbody)return;
+  if(!force&&lbCooldownRemaining()>0){
+    renderBoardModalFromCache();
+    syncRefreshButtonCooldown();
+    return;
+  }
+  if(lbCooldownTimer){clearTimeout(lbCooldownTimer);lbCooldownTimer=null}
   statusEl.textContent='Lade Bestenliste …';
   meEl.hidden=true;
-  if(refreshBtn)refreshBtn.disabled=true;
+  if(refreshBtn){refreshBtn.disabled=true;refreshBtn.textContent='Aktualisieren'}
 
   try{
-    const {rows,selfRow,uid}=await fetchLeaderboardSnapshot();
-    if(!rows.length){
-      tbody.textContent='';
-      statusEl.textContent='Noch keine Online-1v1-Matches gespielt.';
-    }else{
-      renderLbRows(tbody,rows,uid);
-      statusEl.textContent=`Top ${rows.length} im Online-1v1`;
-      if(selfRow){
-        const pos=rows.findIndex(r=>r.id===uid);
-        const rankStr=pos>=0?`Platz #${pos+1}`:'außerhalb der Top 50';
-        meEl.textContent=`Deine Statistik: ${rankStr} · ${selfRow.wins} ${selfRow.wins===1?'Sieg':'Siege'} · Ø ${formatAvg(selfRow.avgPoints)} Tore`;
-        meEl.hidden=false;
-      }
-    }
+    await fetchLeaderboardSnapshot();
+    renderBoardModalFromCache();
   }catch(err){
-    if(!err||err.message!=='firebase-unconfigured')console.warn('Bestenliste: Laden im Popup fehlgeschlagen.',err);
+    logLbWarn('Bestenliste: Laden im Popup fehlgeschlagen.',err);
     tbody.textContent='';
-    statusEl.textContent=describeLbError(err);
+    statusEl.textContent=describeLbError(err,'load');
   }finally{
-    if(refreshBtn)refreshBtn.disabled=false;
+    syncRefreshButtonCooldown();
   }
 }
 
@@ -418,6 +495,7 @@ function closeBoardModal(){
   const m=$('boardModal');
   if(!m)return;
   m.hidden=true;
+  if(lbCooldownTimer){clearTimeout(lbCooldownTimer);lbCooldownTimer=null}
   const b=$('bBoard');
   if(b)b.focus();
 }
@@ -425,7 +503,7 @@ function closeBoardModal(){
 function syncLeaderboardPlayerName(newName){
   if(!newName||!isFirebaseConfigured())return;
   LeaderboardStore.updateName({name:newName}).catch(err=>{
-    console.warn('Bestenliste: Spielername konnte nicht aktualisiert werden.',err);
+    logLbWarn('Bestenliste: Spielername konnte nicht aktualisiert werden.',err);
   });
 }
 
