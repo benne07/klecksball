@@ -16,6 +16,7 @@ const CFG_DEFAULT={
     leicht:{speed:.66,error:44,reaction:15,jumpChance:.15,dashChance:0,fireChance:0},
     normal:{speed:.86,error:18,reaction:7,jumpChance:.5,dashChance:.35,fireChance:.25},
     profi:{speed:1,error:5,reaction:2,jumpChance:.9,dashChance:.7,fireChance:.55}},
+  firebase:{apiKey:'',authDomain:'',projectId:'',storageBucket:'',messagingSenderId:'',appId:'',collection:'leaderboard_1v1'},
 };
 /* Grenzen, damit ein Tippfehler in config.json das Spiel nicht unspielbar macht */
 const CFG_LIMITS={'ball.radius':[6,60],'player.radius':[12,70],'net.height':[20,330],'rules.pointsToWin':[1,99],'rules.winLead':[1,10],'rules.maxTouches':[1,10],
@@ -48,6 +49,10 @@ function applyConfig(c){
   c.rules.pointsToWin=Math.round(c.rules.pointsToWin);c.rules.winLead=Math.round(c.rules.winLead);
   c.rules.maxTouches=Math.round(c.rules.maxTouches);c.powerUps.maxOnField=Math.round(c.powerUps.maxOnField);
   if(c.powerUps.intervalMax<c.powerUps.intervalMin)c.powerUps.intervalMax=c.powerUps.intervalMin;
+  if(c.firebase){
+    for(const k in c.firebase)if(typeof c.firebase[k]==='string')c.firebase[k]=c.firebase[k].trim();
+    if(!c.firebase.collection)c.firebase.collection='leaderboard_1v1';
+  }
   CFG=c;R=c.player.radius;BR=c.ball.radius;NT=G-c.net.height;HITY=G-R-(R+BR);
   GRAV=c.ball.gravity;SPD=c.ball.hitSpeed;MAXS=[c.ball.maxSpeed,c.ball.dashMaxSpeed,c.ball.fireMaxSpeed];
   if(!themeSaved)themePref=THEMES.includes(c.theme)?c.theme:'auto';

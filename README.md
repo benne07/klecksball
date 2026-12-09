@@ -40,6 +40,22 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 | Feuerhand | jeder Schlag wird ein Feuerball | 6 s |
 | Schneckenschleim | bremst den Gegner auf 60 % | 6 s |
 
+## Online-1v1-Bestenliste (Firebase)
+
+Im Online-1v1 erscheint nach jedem Match eine Bestenliste mit Platzierung, Spielernamen, gesamten Siegen (erster ist der Spieler mit den meisten Siegen) und durchschnittlich erzielten Toren pro Match. Die Gesamtpunkte (`totalPoints`) werden mitgespeichert, aber nicht angezeigt. Über den Knopf **Bestenliste** unten rechts neben den Spielmodi lässt sich jederzeit das vollständige Popup öffnen.
+
+### Einrichtung in der Firebase Console (kostenloser Spark-Tarif)
+
+1. **Datenbank anlegen:** Im eigenen Firebase-Projekt unter **Build → Firestore Database → Datenbank erstellen** die **Standard Edition** (Datenbank-ID `(default)`) im **Produktionsmodus** wählen (z. B. Standort `eur3` oder `europe-west3`). *Hinweis: Firestore Standard bleibt im Spark-Tarif kostenlos; die Enterprise Edition erfordert den kostenpflichtigen Blaze-Tarif.*
+2. **Anonyme Anmeldung aktivieren:** Unter **Build → Authentication → Anmeldemethode** den Anbieter **Anonym** aktivieren. Dadurch erhält jeder Browser automatisch eine stabile anonyme ID (`uid`), ohne dass Spieler ein Konto anlegen müssen.
+3. **Sicherheitsregeln übernehmen:** Den Inhalt von [firestore.rules](firestore.rules) unter **Firestore Database → Regeln** einfügen und veröffentlichen (alternativ per `npx -y firebase-tools@latest deploy --only firestore`).
+4. **Zusammengesetzten Index anlegen:** Unter **Firestore Database → Indizes → Zusammengesetzt** einen Index für die Collection `leaderboard_1v1` mit `wins` (Absteigend) und `avgPoints` (Absteigend) anlegen (entspricht [firestore.indexes.json](firestore.indexes.json)). Fehlt der Index zunächst, sortiert der Client vorübergehend lokal nach.
+5. **Web-App-Konfiguration eintragen:** In der Firebase Console unter **Projekteinstellungen → Deine Apps → Web-App (`</>`)** die Zugangsdaten kopieren und in [config.json](config.json) unter `"firebase"` eintragen.
+
+### Vorbereitung für ein späteres eigenes Backend
+
+Die Datenzugriffe laufen gekapselt über `LeaderboardStore` in [js/leaderboard.js](js/leaderboard.js). Sobald später ein eigenes Backend (z. B. Cloud Functions mit Firebase Admin SDK) die Ergebnisse validieren soll, reicht es, dort auf die Backend-Endpunkte umzustellen und in [firestore.rules](firestore.rules) `allow create` sowie `allow update` auf `false` zu setzen.
+
 ## Einstellungen (config.json)
 
 In [config.json](config.json) stellst du Größen, Geschwindigkeiten, Regeln, Power-ups und die KI ein. Speichern, Seite neu laden, fertig. Fehlt ein Eintrag, gilt der Standardwert; ungültige oder unbekannte Einträge werden ignoriert und in der Browser-Konsole (F12) gemeldet.
@@ -81,6 +97,8 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 | `ai.<stufe>.error` | wie weit die KI danebenliegt (Pixel) | 44 / 18 / 5 |
 | `ai.<stufe>.reaction` | Reaktionszeit in Bildern | 15 / 7 / 2 |
 | `ai.<stufe>.jumpChance` / `dashChance` / `fireChance` | Wahrscheinlichkeit für Sprung, Dash, Feuerball (0 bis 1) | |
+| `firebase.apiKey` / `authDomain` / `projectId` / `storageBucket` / `messagingSenderId` / `appId` | Web-App-Zugangsdaten aus der Firebase Console für die Online-1v1-Bestenliste | `""` |
+| `firebase.collection` | Name der Firestore-Collection für die Online-1v1-Bestenliste | `"leaderboard_1v1"` |
 
 Ein paar Werte sind begrenzt, damit ein Tippfehler das Spiel nicht unspielbar macht (zum Beispiel Ballgröße 6 bis 60, Netzhöhe 20 bis 330). Im Online-Modus sollten beide Spieler dieselben Einstellungen haben, sonst laufen die beiden Browser auseinander.
 
@@ -93,6 +111,7 @@ css/style.css     Aussehen
 js/config.js      Standardeinstellungen, Laden der config.json, gemeinsamer Spielzustand
 js/audio.js       Töne
 js/ui.js          Overlay, Punkteanzeige
+js/leaderboard.js Online-1v1-Bestenliste (Firestore, Popup, Endstand)
 js/game.js        Spielablauf und Physik: Ballwechsel, Punkte, Kleckse, Ball
 js/ai.js          Computergegner
 js/input.js       Tastatur, Touch-Tasten, Knöpfe
@@ -101,6 +120,9 @@ js/powerups.js    Power-ups
 js/online.js      Online-Modus
 js/render.js      Zeichnen auf dem Canvas
 js/main.js        Hauptschleife, Moduswechsel, Start
+firebase.json     Firebase-CLI-Konfiguration für Firestore
+firestore.rules   Sicherheitsregeln für die Online-1v1-Bestenliste
+firestore.indexes.json Zusammengesetzter Firestore-Index (wins, avgPoints)
 ```
 
 Die Skripte sind normale `<script>`-Dateien ohne Module. So läuft das Spiel auch, wenn man `index.html` direkt per Doppelklick öffnet (dann mit den Standardeinstellungen). Sie teilen sich einen gemeinsamen Gültigkeitsbereich, deshalb ist die Reihenfolge der `<script>`-Tags in `index.html` wichtig: `config.js` zuerst, `main.js` zuletzt.

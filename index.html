@@ -23,9 +23,24 @@
   <div class="court">
     <canvas id="c" width="800" height="450" aria-label="Spielfeld: Strand mit Netz, links der rote Klecks, rechts der blaue"></canvas>
     <div class="ov" id="ov">
-      <div class="card">
+      <div class="card" id="ovCard">
         <h2 id="ovT">Klecksball</h2>
         <p id="ovP">Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die Gegenseite. Pro Seite höchstens drei Berührungen.</p>
+        <div class="ov-lb" id="ovLb" hidden>
+          <div class="ov-lb-head">
+            <span>Online 1v1 Bestenliste</span>
+            <button type="button" class="ov-lb-more" id="ovLbMore">Alle anzeigen</button>
+          </div>
+          <p class="ov-lb-msg" id="ovLbMsg" aria-live="polite"></p>
+          <div class="ov-lb-wrap" id="ovLbWrap" hidden>
+            <table class="lb-table lb-compact">
+              <thead>
+                <tr><th class="col-rank">#</th><th class="col-name">Spieler</th><th class="col-num">Siege</th><th class="col-num">Ø Tore</th></tr>
+              </thead>
+              <tbody id="ovLbBody"></tbody>
+            </table>
+          </div>
+        </div>
         <button class="go" id="ovB" type="button">Anpfiff</button>
       </div>
     </div>
@@ -53,21 +68,24 @@
   </div>
 
   <div class="bar">
-    <div class="ctl">
-      <div class="seg" role="group" aria-label="Spielmodus">
-        <button type="button" id="m-ki" data-m="ki">Gegen KI</button>
-        <button type="button" id="m-local" data-m="local">Zu zweit</button>
-        <button type="button" id="m-online" data-m="online">Online</button>
+    <div class="bar-top">
+      <div class="ctl">
+        <div class="seg" role="group" aria-label="Spielmodus">
+          <button type="button" id="m-ki" data-m="ki">Gegen KI</button>
+          <button type="button" id="m-local" data-m="local">Zu zweit</button>
+          <button type="button" id="m-online" data-m="online">Online</button>
+        </div>
+        <div class="seg" id="diffSeg" role="group" aria-label="Schwierigkeit">
+          <button type="button" id="d-leicht" data-d="leicht">Leicht</button>
+          <button type="button" id="d-normal" data-d="normal">Normal</button>
+          <button type="button" id="d-profi" data-d="profi">Profi</button>
+        </div>
+        <div class="seg" id="onlineSeg" role="group" aria-label="Online-Format" hidden>
+          <button type="button" id="f-1v1" data-f="1v1">1v1</button>
+          <button type="button" id="f-2v2" data-f="2v2">2v2</button>
+        </div>
       </div>
-      <div class="seg" id="diffSeg" role="group" aria-label="Schwierigkeit">
-        <button type="button" id="d-leicht" data-d="leicht">Leicht</button>
-        <button type="button" id="d-normal" data-d="normal">Normal</button>
-        <button type="button" id="d-profi" data-d="profi">Profi</button>
-      </div>
-      <div class="seg" id="onlineSeg" role="group" aria-label="Online-Format" hidden>
-        <button type="button" id="f-1v1" data-f="1v1">1v1</button>
-        <button type="button" id="f-2v2" data-f="2v2">2v2</button>
-      </div>
+      <button type="button" class="btn btn-lb" id="bBoard">🏆 Bestenliste</button>
     </div>
     <p class="keys" id="keysA"><kbd>←</kbd> <kbd>→</kbd> oder <kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>↑</kbd> <kbd>W</kbd> oder <kbd>Leertaste</kbd> springen · <kbd>P</kbd> Pause · 2× <kbd>←</kbd> oder <kbd>→</kbd> Dash · in der Luft nochmal springen: Doppelsprung</p>
     <p class="keys" id="keysB" hidden>Rot: <kbd>A</kbd> <kbd>D</kbd> laufen, <kbd>W</kbd> springen · Blau: <kbd>←</kbd> <kbd>→</kbd> laufen, <kbd>↑</kbd> springen · Richtung 2× tippen: Dash · in der Luft nochmal springen: Doppelsprung · <kbd>P</kbd> Pause</p>
@@ -156,9 +174,34 @@
   </div>
 </div>
 
+<div class="modal" id="boardModal" hidden role="dialog" aria-modal="true" aria-labelledby="boardModalT">
+  <div class="modal-card lb-card">
+    <div class="modal-head">
+      <h2 id="boardModalT">Bestenliste · Online 1v1</h2>
+      <button type="button" class="modal-x" id="lbClose" aria-label="Schließen">×</button>
+    </div>
+    <p class="modal-hint">Rangliste nach Siegen im Online-1v1 · Durchschnittliche Tore pro Match.</p>
+    <p class="lb-status" id="lbStatus" aria-live="polite"></p>
+    <div class="lb-wrap">
+      <table class="lb-table">
+        <thead>
+          <tr><th class="col-rank">Platz</th><th class="col-name">Spieler</th><th class="col-num">Siege</th><th class="col-num">Ø Tore</th></tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
+    </div>
+    <p class="lb-me" id="lbMe" hidden></p>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="lbRefresh">Aktualisieren</button>
+      <button type="button" class="go modal-ok" id="lbDone">Schließen</button>
+    </div>
+  </div>
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/leaderboard.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/input.js"></script>
