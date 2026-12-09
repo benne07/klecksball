@@ -16,11 +16,11 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 |---|---|---|
 | Laufen | <kbd>A</kbd> <kbd>D</kbd> | <kbd>←</kbd> <kbd>→</kbd> |
 | Springen | <kbd>W</kbd> | <kbd>↑</kbd> |
-| Dash | Richtung 2× tippen (oder eigene Taste) | Richtung 2× tippen (oder eigene Taste) |
+| Dash | Richtung 2× tippen (oder Dash-Taste + Richtung) | Richtung 2× tippen (oder Dash-Taste + Richtung) |
 | Doppelsprung | in der Luft nochmal springen | in der Luft nochmal springen |
 | Pause | <kbd>P</kbd> | <kbd>P</kbd> |
 
-Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über den Knopf **Einstellungen** kannst du außerdem das Theme (Automatisch, Weihnachten oder Strand) wählen, alle Steuertasten frei anpassen, eine eigene Dash-Taste festlegen und das Doppeltippen für den Dash an- oder ausschalten. Deine Einstellungen werden lokal im Browser gespeichert.
+Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über den Knopf **Einstellungen** kannst du außerdem das Theme (Automatisch, Weihnachten oder Strand) wählen, alle Steuertasten frei anpassen, eine eigene Dash-Taste festlegen (wirkt zusammen mit einer Richtungstaste) und das Doppeltippen für den Dash an- oder ausschalten. Deine Einstellungen werden lokal im Browser gespeichert.
 
 ## Regeln und Spezialmoves
 
