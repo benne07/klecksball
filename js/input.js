@@ -203,6 +203,10 @@ function togglePause(){
 function resume(){state=prev;waitBack=false;hideOv()}
 addEventListener('keydown',e=>{
   if(!nameModal.hidden)return;
+  if(typeof isBoardModalOpen==='function'&&isBoardModalOpen()){
+    if(e.code==='Escape'){e.preventDefault();closeBoardModal()}
+    return;
+  }
   if(!settingsModal.hidden){
     if(listenSlot){assignKey(e);return}
     if(e.code==='Escape'){e.preventDefault();closeSettingsModal()}

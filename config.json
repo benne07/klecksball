@@ -44,5 +44,14 @@
     "leicht": { "speed": 0.66, "error": 44, "reaction": 15, "jumpChance": 0.15, "dashChance": 0, "fireChance": 0 },
     "normal": { "speed": 0.86, "error": 18, "reaction": 7, "jumpChance": 0.5, "dashChance": 0.35, "fireChance": 0.25 },
     "profi": { "speed": 1, "error": 5, "reaction": 2, "jumpChance": 0.9, "dashChance": 0.7, "fireChance": 0.55 }
+  },
+  "firebase": {
+    "apiKey": "AIzaSyCf2ozsFLmHSv1Bd5JmRrMopYCSYFcT8g8",
+    "authDomain": "klecksball.firebaseapp.com",
+    "projectId": "klecksball",
+    "storageBucket": "klecksball.firebasestorage.app",
+    "messagingSenderId": "773127125392",
+    "appId": "1:773127125392:web:e82eac5e7fdc56b210db15",
+    "collection": "leaderboard_1v1"
   }
 }

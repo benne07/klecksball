@@ -1,0 +1,170 @@
+rules_version = '2';
+
+// ============================================================================
+// Angenommenes Datenmodell (Klecksball – Cloud Firestore Standard Edition)
+// ============================================================================
+//
+// Datenbank: (default)
+//
+// Collection: leaderboard_1v1
+// Dokument-ID: {uid} (entspricht request.auth.uid des jeweiligen Spielers)
+// Erlaubte Felder (exakt 7 Pflichtfelder, keine Zusatzfelder zulässig):
+//   - name        : string    (Pflicht, 1..16 Zeichen, getrimmt >= 1 Zeichen,
+//                              nicht 'ai' unabhängig von Groß-/Kleinschreibung)
+//   - wins        : int       (Pflicht, >= 0, <= matches; bei Create 0 oder 1,
+//                              bei Match-Update +0 oder +1)
+//   - matches     : int       (Pflicht, >= 1; bei Create == 1,
+//                              bei Match-Update == vorheriger Wert + 1)
+//   - totalPoints : int       (Pflicht, >= 0, <= matches * 200; bei Create 0..200,
+//                              bei Match-Update +0..+200)
+//   - avgPoints   : number    (Pflicht, 0..200; konsistent mit totalPoints / matches
+//                              innerhalb einer Toleranz von 0.05 pro Match)
+//   - lastMatchId : string    (Pflicht, 1..64 Zeichen; muss sich bei neuem Match ändern)
+//   - updatedAt   : timestamp (Pflicht, muss exakt request.time entsprechen)
+//
+// Hinweis zur späteren Backend-Migration:
+// Bei einer Umstellung auf ein eigenes Backend (z. B. Cloud Functions mit
+// Firebase Admin SDK, das Security Rules umgeht) können in leaderboard_1v1/{uid}
+// einfach `allow create: if false;` und `allow update: if false;` gesetzt werden.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================================
+    // Allgemeine Hilfsfunktionen
+    // ========================================================================
+
+    // Prüft, ob ein Benutzer per Firebase Auth (inkl. Anonymous Auth) angemeldet ist.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Prüft, ob der angemeldete Benutzer Eigentümer des Dokuments ({uid}) ist.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Prüft, ob alle erforderlichen Felder im Zieldokument vorhanden sind.
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Prüft, ob im Zieldokument ausschließlich erlaubte Felder vorkommen.
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ========================================================================
+    // Domänen-Validatoren für leaderboard_1v1
+    // ========================================================================
+
+    // Gemeinsame Schema-, Typ- und Bereichsprüfung für Create UND Update
+    // (verhindert Update-Bypässe, Typ-Manipulation, Schema-Verschmutzung und DoS).
+    function isValidLeaderboardEntry(data) {
+      let allowedFields = [
+        'name',
+        'wins',
+        'matches',
+        'totalPoints',
+        'avgPoints',
+        'lastMatchId',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             // Spielername: nicht leer (auch nach Trim) und kein reservierter 'ai'-Name
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 16 &&
+             data.name.trim().size() >= 1 &&
+             data.name.lower() != 'ai' &&
+             data.name.trim().lower() != 'ai' &&
+             // Match-ID zur Duplikaterkennung bei aufeinanderfolgenden Schreibvorgängen
+             data.lastMatchId is string &&
+             data.lastMatchId.size() >= 1 &&
+             data.lastMatchId.size() <= 64 &&
+             // Zeitstempel muss zwingend vom Server gesetzt werden
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time &&
+             // Zähler- und Punkteinvarianten
+             data.matches is int &&
+             data.matches >= 1 &&
+             data.wins is int &&
+             data.wins >= 0 &&
+             data.wins <= data.matches &&
+             data.totalPoints is int &&
+             data.totalPoints >= 0 &&
+             data.totalPoints <= data.matches * 200 &&
+             // Durchschnittspunkte konsistent zu totalPoints / matches (Toleranz 0.05)
+             data.avgPoints is number &&
+             data.avgPoints >= 0 &&
+             data.avgPoints <= 200 &&
+             math.abs(data.avgPoints * data.matches - data.totalPoints) <= 0.05 * data.matches;
+    }
+
+    // Validierung für das erstmalige Anlegen eines Leaderboard-Eintrags (erstes Match).
+    function isValidLeaderboardCreate(data) {
+      return isValidLeaderboardEntry(data) &&
+             data.matches == 1 &&
+             (data.wins == 0 || data.wins == 1) &&
+             data.totalPoints <= 200;
+    }
+
+    // Update-Pfad 1: Ein neues 1v1-Match verbuchen.
+    function isValidLeaderboardMatchUpdate(newData, oldData) {
+      return newData.lastMatchId != oldData.lastMatchId &&
+             newData.matches == oldData.matches + 1 &&
+             newData.wins >= oldData.wins &&
+             newData.wins <= oldData.wins + 1 &&
+             newData.totalPoints >= oldData.totalPoints &&
+             newData.totalPoints <= oldData.totalPoints + 200;
+    }
+
+    // Update-Pfad 2: Reine Namensänderung (alle Zähler und lastMatchId bleiben unverändert).
+    function isValidLeaderboardRenameUpdate(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['name', 'updatedAt']) &&
+             newData.wins == oldData.wins &&
+             newData.matches == oldData.matches &&
+             newData.totalPoints == oldData.totalPoints &&
+             newData.avgPoints == oldData.avgPoints &&
+             newData.lastMatchId == oldData.lastMatchId;
+    }
+
+    // ========================================================================
+    // Collection-Regeln: leaderboard_1v1/{uid}
+    // ========================================================================
+
+    match /leaderboard_1v1/{uid} {
+      // Einzelabruf eines öffentlichen Leaderboard-Eintrags erlauben.
+      allow get: if true;
+
+      // Listenabfragen nur mit explizitem Limit <= 100 erlauben, um das
+      // kostenlose Spark-Lesekontingent vor unbegrenzten Collection-Scans zu schützen.
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+
+      // Hinweis für spätere Backend-Umstellung (Admin SDK):
+      // `allow create` und `allow update` hier einfach auf `if false;` setzen.
+      allow create: if isOwner(uid) &&
+                       isValidLeaderboardCreate(request.resource.data);
+
+      allow update: if isOwner(uid) &&
+                       isValidLeaderboardEntry(request.resource.data) &&
+                       (
+                         isValidLeaderboardMatchUpdate(request.resource.data, resource.data) ||
+                         isValidLeaderboardRenameUpdate(request.resource.data, resource.data)
+                       );
+
+      // Löschen von Leaderboard-Einträgen durch Clients dauerhaft sperren.
+      allow delete: if false;
+    }
+
+    // ========================================================================
+    // Standardmäßig alles andere sperren (Default Deny)
+    // ========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

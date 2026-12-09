@@ -15,6 +15,7 @@ function resetRally(){
 }
 function newGame(){
   if(mode==='online'&&(role!=='host'||!guestSeen))return;
+  if(mode==='online'&&!is2v2()&&role==='host'&&typeof nextOnlineMatchId==='function')matchId=nextOnlineMatchId();
   score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();
 }
 const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
@@ -34,6 +35,10 @@ function afterPoint(){
     state='over';sfx(880,.6,'triangle',.22);
     const extra=mode==='ki'?` auf Stufe ${DIFF[diff].name}.`+(w===0&&diff!=='profi'?' Probier mal die nächste Stufe.':''):'.';
     showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
+    if(mode==='online'&&!is2v2()){
+      sendNow=true;
+      if(typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
+    }
   }else resetRally();
 }
 function touch(side){
