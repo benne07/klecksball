@@ -21,8 +21,8 @@ function intro(){
   state='intro';
   if(mode==='local'){
     const p1=binds.p1,p2=binds.p2;
-    const d1=p1.dash?`, ${keyLabel(p1.dash)} für Dash`:'';
-    const d2=p2.dash?`, ${keyLabel(p2.dash)} für Dash`:'';
+    const d1=p1.dash?`, ${keyLabel(p1.dash)} + Richtung für Dash`:'';
+    const d2=p2.dash?`, ${keyLabel(p2.dash)} + Richtung für Dash`:'';
     showOv('Zu zweit',`Rot spielt links mit ${keyLabel(p1.left)}, ${keyLabel(p1.right)} und ${keyLabel(p1.jump)}${d1}, Blau rechts mit ${keyLabel(p2.left)}, ${keyLabel(p2.right)} und ${keyLabel(p2.jump)}${d2}. `+touchesText(),'Anpfiff',newGame);
   }
   else showOv('Klecksball',(isChristmas()?'Spiel den Lebkuchenball über das Lichterketten-Netz. Landet er in deinem Schnee, punktet die KI. ':'Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die KI. ')+touchesText(),'Anpfiff',newGame);

@@ -84,11 +84,21 @@ function tap(p,dir){
   const now=performance.now(),k=dir<0?'l':'r';
   if(now-lastTap[p][k]<260){dashReq[p]=dir;lastTap[p][k]=0}else lastTap[p][k]=now;
 }
+function dashHeld(p){
+  if(mode==='local'){
+    const code=p?binds.p2.dash:binds.p1.dash;
+    return !!(code&&keys[code]);
+  }
+  return !!((binds.p1.dash&&keys[binds.p1.dash])||(binds.p2.dash&&keys[binds.p2.dash]));
+}
+function onDirKey(p,dir){
+  if(dashHeld(p)){dashReq[p]=dir;lastTap[p][dir<0?'l':'r']=0}
+  else if(binds.doubleTapDash)tap(p,dir);
+}
 function triggerDashKey(p){
   const inp=input(mode==='local'?(p?'p2':'p1'):'all');
-  const blob=mode==='local'?(p?A:P):(mode==='online'?(myBlob()||P):P);
-  const dir=inp.l&&!inp.r?-1:inp.r&&!inp.l?1:(blob.faceDir||(blob.side?-1:1));
-  dashReq[p]=dir;
+  const dir=inp.l&&!inp.r?-1:inp.r&&!inp.l?1:0;
+  if(dir)dashReq[p]=dir;
 }
 
 /* Tastenanzeige unter dem Spielfeld */
@@ -106,19 +116,19 @@ function keysUI(){
   if(p1.dash)dKeys.push(p1.dash);
   if(p2.dash&&p2.dash!==p1.dash)dKeys.push(p2.dash);
   if(binds.doubleTapDash&&dKeys.length){
-    a.append('2× ',kbdEl(p2.left),'/',kbdEl(p2.right),' oder ');appendDashList(a,dKeys);a.append(' Dash');
+    a.append('2× ',kbdEl(p2.left),'/',kbdEl(p2.right),' oder ');appendDashList(a,dKeys);a.append(' + Richtung Dash');
   }else if(binds.doubleTapDash){
     a.append('2× ',kbdEl(p2.left),' oder ',kbdEl(p2.right),' Dash');
   }else if(dKeys.length){
-    appendDashList(a,dKeys);a.append(' Dash');
+    appendDashList(a,dKeys);a.append(' + Richtung Dash');
   }else a.append('Dash aus');
   a.append(' · in der Luft nochmal springen: Doppelsprung');
 
   b.textContent='';
   b.append('Rot: ',kbdEl(p1.left),' ',kbdEl(p1.right),' laufen, ',kbdEl(p1.jump),' springen');
-  if(p1.dash)b.append(', ',kbdEl(p1.dash),' Dash');
+  if(p1.dash)b.append(', ',kbdEl(p1.dash),' + Richtung Dash');
   b.append(' · Blau: ',kbdEl(p2.left),' ',kbdEl(p2.right),' laufen, ',kbdEl(p2.jump),' springen');
-  if(p2.dash)b.append(', ',kbdEl(p2.dash),' Dash');
+  if(p2.dash)b.append(', ',kbdEl(p2.dash),' + Richtung Dash');
   if(binds.doubleTapDash)b.append(' · Richtung 2× tippen: Dash');
   b.append(' · in der Luft nochmal springen: Doppelsprung · ',kbdEl(binds.pause),' Pause');
 }
@@ -228,14 +238,12 @@ addEventListener('keydown',e=>{
   if(e.code===binds.pause||e.code==='Escape'){if(!e.repeat)togglePause();return}
   if(!ov.hidden&&ovAction&&(e.code==='Space'||e.code==='Enter')){e.preventDefault();if(!e.repeat)ovAction();return}
   keys[e.code]=true;
-  if(!e.repeat){
+  if(!e.repeat&&(state==='play'||state==='dead')){
     const p2i=mode==='local'?1:0;
-    if(binds.doubleTapDash){
-      if(e.code===binds.p1.left)tap(0,-1);
-      else if(e.code===binds.p1.right)tap(0,1);
-      if(e.code===binds.p2.left)tap(p2i,-1);
-      else if(e.code===binds.p2.right)tap(p2i,1);
-    }
+    if(e.code===binds.p1.left)onDirKey(0,-1);
+    else if(e.code===binds.p1.right)onDirKey(0,1);
+    if(e.code===binds.p2.left)onDirKey(p2i,-1);
+    else if(e.code===binds.p2.right)onDirKey(p2i,1);
     if(binds.p1.dash&&e.code===binds.p1.dash)triggerDashKey(0);
     if(binds.p2.dash&&e.code===binds.p2.dash)triggerDashKey(p2i);
   }
