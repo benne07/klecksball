@@ -20,7 +20,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 | Doppelsprung | in der Luft nochmal springen | in der Luft nochmal springen |
 | Pause | <kbd>P</kbd> | <kbd>P</kbd> |
 
-Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über den Knopf **Einstellungen** kannst du außerdem das Theme (Automatisch, Weihnachten oder Strand) wählen, alle Steuertasten frei anpassen, eine eigene Dash-Taste festlegen (wirkt zusammen mit einer Richtungstaste) und das Doppeltippen für den Dash an- oder ausschalten. Deine Einstellungen werden lokal im Browser gespeichert.
+Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über einen Klick auf deinen Avatar oben rechts öffnest du das Menü mit den **Einstellungen**, gegliedert in die drei Reiter **Allgemein** (Spielername, Theme: Automatisch, Weihnachten oder Strand), **Steuerung** (alle Steuertasten frei anpassen, optionale Dash-Taste, Doppeltippen für den Dash) und **Ton** (Soundeffekte an/aus sowie Lautstärkeregler mit Testton). Deine Einstellungen werden lokal im Browser gespeichert.
 
 ## Regeln und Spezialmoves
 
@@ -42,7 +42,7 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 
 ## Optionales Konto (Anmelden, Registrieren & Avatar)
 
-Zum Spielen reicht weiterhin allein ein Spielername (Gastmodus). Wer sich für spätere Errungenschaften ein Konto anlegen möchte, findet oben rechts jederzeit **Anmelden** und **Registrieren** (mit einem eindeutigen Spielernamen – unabhängig von Groß-/Kleinschreibung und nicht `AI` – sowie einem Passwort mit mindestens 6 Zeichen). Registrierst du dich im selben Browser mit demselben Namen, den du schon als Gast genutzt hast, wird dein bestehender Gast-Benutzer samt Online-1v1-Bestenlisten-Stand direkt in das Konto übernommen. Sobald du angemeldet bist, erscheint oben rechts dein Klecks-Avatar; ein Klick darauf öffnet dein Profil zum Wechseln der Avatar-Farbe oder Abmelden.
+Zum Spielen reicht weiterhin allein ein Spielername (Gastmodus). Wer sich für spätere Errungenschaften ein Konto anlegen möchte, findet oben rechts jederzeit **Anmelden** und **Registrieren** (mit einem eindeutigen Spielernamen – unabhängig von Groß-/Kleinschreibung und nicht `AI` – sowie einem Passwort mit mindestens 6 Zeichen). Registrierst du dich im selben Browser mit demselben Namen, den du schon als Gast genutzt hast, wird dein bestehender Gast-Benutzer samt Online-1v1-Bestenlisten-Stand direkt in das Konto übernommen. Ein Klick auf den Avatar oben rechts öffnet jederzeit das Menü für **Einstellungen**, **Anmelden** / **Registrieren** (im Gastmodus) bzw. **Mein Konto** (zum Wechseln der Avatar-Farbe) und **Abmelden** (wenn angemeldet).
 
 ## Online-1v1-Bestenliste (Firebase)
 

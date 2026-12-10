@@ -11,6 +11,7 @@ const AVATAR_COLORS={
   mint:{label:'Minzgrün',c:'#3fd08a',l:'#c2f7dc',d:'#1d8553'}
 };
 const AVATAR_COLOR_KEYS=Object.keys(AVATAR_COLORS);
+const GUEST_AVATAR_COLOR={c:'#6e94a0',l:'#b7d4dd',d:'#3d5e69'};
 
 const SHA256_K=new Uint32Array([
   0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
@@ -109,7 +110,7 @@ function svgEl(tag,attrs){
 
 function renderKlecksAvatar(container,colorKey,size=38){
   if(!container)return;
-  const col=AVATAR_COLORS[validAvatarColor(colorKey)||'coral'];
+  const col=colorKey==='guest'?GUEST_AVATAR_COLOR:AVATAR_COLORS[validAvatarColor(colorKey)||'coral'];
   container.textContent='';
   const svg=svgEl('svg',{viewBox:'0 0 44 44',width:size,height:size,'aria-hidden':'true'});
   svg.append(
@@ -182,22 +183,73 @@ function getHeaderAvatarState(){
   return{signedIn:false,username:'',avatarColor:'coral',pending:false};
 }
 
+function isAvatarMenuOpen(){
+  const m=$('avatarMenu');
+  return Boolean(m&&!m.hidden);
+}
+
+function renderAvatarMenu(){
+  const av=$('menuAvatar'),nm=$('menuName'),badge=$('menuBadge');
+  const mProf=$('menuProfile'),mLogin=$('menuLogin'),mReg=$('menuRegister'),mLogout=$('menuLogout');
+  const st=getHeaderAvatarState();
+  if(av)renderKlecksAvatar(av,st.signedIn?st.avatarColor:'guest',38);
+  if(nm)nm.textContent=st.signedIn?st.username:(playerName||'Gast');
+  if(badge){
+    badge.textContent=st.signedIn?'Angemeldet':'Gastmodus';
+    badge.classList.toggle('is-guest',!st.signedIn);
+  }
+  if(mProf)mProf.hidden=!st.signedIn;
+  if(mLogout)mLogout.hidden=!st.signedIn;
+  if(mLogin)mLogin.hidden=st.signedIn;
+  if(mReg)mReg.hidden=st.signedIn;
+}
+
+function openAvatarMenu(){
+  const m=$('avatarMenu'),btn=$('bAvatar');
+  if(!m||!btn)return;
+  renderAvatarMenu();
+  m.hidden=false;
+  btn.setAttribute('aria-expanded','true');
+  btn.classList.add('open');
+}
+
+function closeAvatarMenu({restoreFocus=false}={}){
+  const m=$('avatarMenu'),btn=$('bAvatar');
+  if(!m||m.hidden)return;
+  m.hidden=true;
+  if(btn){
+    btn.setAttribute('aria-expanded','false');
+    btn.classList.remove('open');
+    if(restoreFocus)btn.focus();
+  }
+}
+
+function toggleAvatarMenu(){
+  if(isAvatarMenuOpen())closeAvatarMenu();
+  else openAvatarMenu();
+}
+
 function renderAccountUI(){
   const guest=$('acctGuest'),avatarBtn=$('bAvatar');
   if(!guest||!avatarBtn)return;
   const st=getHeaderAvatarState();
+  avatarBtn.hidden=false;
   if(st.signedIn){
     guest.hidden=true;
-    avatarBtn.hidden=false;
+    avatarBtn.classList.remove('is-guest');
     renderKlecksAvatar(avatarBtn,st.avatarColor,38);
-    const label=`Konto: ${st.username}`;
+    const label=`Menü: ${st.username}`;
     avatarBtn.setAttribute('aria-label',label);
     avatarBtn.title=label;
   }else{
     guest.hidden=false;
-    avatarBtn.hidden=true;
-    avatarBtn.textContent='';
+    avatarBtn.classList.add('is-guest');
+    renderKlecksAvatar(avatarBtn,'guest',38);
+    const label=playerName?`Menü: ${playerName}`:'Menü & Einstellungen';
+    avatarBtn.setAttribute('aria-label',label);
+    avatarBtn.title=label;
   }
+  renderAvatarMenu();
 }
 
 function syncSettingsNameAccountState(){
@@ -560,9 +612,11 @@ function setAuthTab(tab){
 function openAuthModal(tab='login',{fromNameModal=false}={}){
   const m=$('authModal');
   if(!m)return;
+  const active=document.activeElement,menu=$('avatarMenu');
+  accountLastFocus=menu&&active&&menu.contains(active)?$('bAvatar'):active;
+  closeAvatarMenu();
   if(typeof clearHeld==='function')clearHeld();
   if(typeof isSim==='function'&&isSim()&&(state==='play'||state==='dead')&&typeof togglePause==='function')togglePause();
-  accountLastFocus=document.activeElement;
   reopenNameAfterAuth=Boolean(fromNameModal);
   if(fromNameModal&&typeof closeNameModal==='function')closeNameModal();
 
@@ -611,6 +665,9 @@ function renderProfileModal(){
 function openProfileModal(){
   const m=$('profileModal');
   if(!m)return;
+  const active=document.activeElement,menu=$('avatarMenu');
+  const nextFocus=menu&&active&&menu.contains(active)?$('bAvatar'):active;
+  closeAvatarMenu();
   if(!isAccountSignedIn()){
     if(hasStoredAccountHint()&&typeof isFirebaseConfigured==='function'&&isFirebaseConfigured()){
       initAccountAuth();
@@ -621,7 +678,7 @@ function openProfileModal(){
   }
   if(typeof clearHeld==='function')clearHeld();
   if(typeof isSim==='function'&&isSim()&&(state==='play'||state==='dead')&&typeof togglePause==='function')togglePause();
-  profileLastFocus=document.activeElement;
+  profileLastFocus=nextFocus;
   const msg=$('profMsg');
   if(msg)msg.textContent='';
   renderProfileModal();
@@ -641,14 +698,26 @@ function closeProfileModal(){
 
 function initAccountUI(){
   const bLogin=$('bLogin'),bReg=$('bRegister'),bAvatar=$('bAvatar');
+  const mProf=$('menuProfile'),mSet=$('menuSettings'),mLogin=$('menuLogin'),mReg=$('menuRegister'),mLogout=$('menuLogout');
   const authModal=$('authModal'),authForm=$('authForm'),authClose=$('authClose');
   const authName=$('authNameInput'),authPass=$('authPassInput'),authPass2=$('authPass2Input'),authMsg=$('authMsg'),eye=$('authPassToggle');
   const profModal=$('profileModal'),profClose=$('profClose'),profDone=$('profDone'),bLogout=$('bLogout'),profColors=$('profColors');
   const nameToLogin=$('nameToLogin'),nameToReg=$('nameToReg');
 
-  if(bLogin)bLogin.addEventListener('click',e=>{e.currentTarget.blur();if(typeof initAudio==='function')initAudio();openAuthModal('login')});
-  if(bReg)bReg.addEventListener('click',e=>{e.currentTarget.blur();if(typeof initAudio==='function')initAudio();openAuthModal('register')});
-  if(bAvatar)bAvatar.addEventListener('click',e=>{e.currentTarget.blur();if(typeof initAudio==='function')initAudio();openProfileModal()});
+  if(bLogin)bLogin.addEventListener('click',e=>{e.currentTarget.blur();closeAvatarMenu();if(typeof initAudio==='function')initAudio();openAuthModal('login')});
+  if(bReg)bReg.addEventListener('click',e=>{e.currentTarget.blur();closeAvatarMenu();if(typeof initAudio==='function')initAudio();openAuthModal('register')});
+  if(bAvatar)bAvatar.addEventListener('click',e=>{e.currentTarget.blur();if(typeof initAudio==='function')initAudio();toggleAvatarMenu()});
+
+  if(mProf)mProf.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openProfileModal()});
+  if(mSet)mSet.addEventListener('click',()=>{closeAvatarMenu();if(typeof initAudio==='function')initAudio();if(typeof openSettingsModal==='function')openSettingsModal()});
+  if(mLogin)mLogin.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('login')});
+  if(mReg)mReg.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('register')});
+  if(mLogout)mLogout.addEventListener('click',()=>{closeAvatarMenu();if(typeof initAudio==='function')initAudio();logoutAccount()});
+  document.addEventListener('pointerdown',e=>{
+    if(!isAvatarMenuOpen())return;
+    const wrap=$('avatarWrap');
+    if(wrap&&!wrap.contains(e.target))closeAvatarMenu();
+  });
 
   if(nameToLogin)nameToLogin.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('login',{fromNameModal:true})});
   if(nameToReg)nameToReg.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('register',{fromNameModal:true})});

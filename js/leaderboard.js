@@ -496,6 +496,7 @@ async function loadBoardModal(force=false){
 function openBoardModal(){
   const m=$('boardModal');
   if(!m)return;
+  if(typeof closeAvatarMenu==='function')closeAvatarMenu();
   if(typeof clearHeld==='function')clearHeld();
   if(typeof isSim==='function'&&isSim()&&(state==='play'||state==='dead')&&typeof togglePause==='function')togglePause();
   m.hidden=false;

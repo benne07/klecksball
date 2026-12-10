@@ -17,6 +17,7 @@ function setPlayerName(raw,opts){
   playerName=res.name;
   try{localStorage.setItem(NAME_KEY,playerName)}catch(e){}
   names();
+  if(typeof renderAccountUI==='function')renderAccountUI();
   if(typeof renderSlots==='function')renderSlots();
   if(typeof syncLeaderboardPlayerName==='function')syncLeaderboardPlayerName(playerName);
   if(mode==='online'&&typeof room!=='undefined'&&room&&typeof role!=='undefined'&&role&&role!=='watch'){

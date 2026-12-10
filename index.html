@@ -23,7 +23,26 @@
         <button type="button" class="btn acct-btn" id="bLogin">Anmelden</button>
         <button type="button" class="btn acct-btn acct-reg" id="bRegister">Registrieren</button>
       </div>
-      <button type="button" class="avatar-btn" id="bAvatar" hidden aria-label="Mein Konto"></button>
+      <div class="avatar-wrap" id="avatarWrap">
+        <button type="button" class="avatar-btn" id="bAvatar" aria-label="Menü &amp; Einstellungen" aria-haspopup="menu" aria-expanded="false" aria-controls="avatarMenu"></button>
+        <div class="avatar-menu" id="avatarMenu" role="menu" hidden aria-label="Konto- und Einstellungsmenü">
+          <div class="avatar-menu-head">
+            <div class="avatar-menu-pic" id="menuAvatar"></div>
+            <div class="avatar-menu-meta">
+              <div class="avatar-menu-name" id="menuName">Gast</div>
+              <span class="avatar-menu-badge is-guest" id="menuBadge">Gastmodus</span>
+            </div>
+          </div>
+          <div class="avatar-menu-list">
+            <button type="button" class="avatar-menu-item" id="menuProfile" role="menuitem" hidden>Mein Konto</button>
+            <button type="button" class="avatar-menu-item" id="menuSettings" role="menuitem">Einstellungen</button>
+            <div class="avatar-menu-sep" role="separator"></div>
+            <button type="button" class="avatar-menu-item" id="menuLogin" role="menuitem">Anmelden</button>
+            <button type="button" class="avatar-menu-item" id="menuRegister" role="menuitem">Registrieren</button>
+            <button type="button" class="avatar-menu-item avatar-menu-danger" id="menuLogout" role="menuitem" hidden>Abmelden</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -98,8 +117,6 @@
     <p class="keys" id="keysB" hidden>Rot: <kbd>A</kbd> <kbd>D</kbd> laufen, <kbd>W</kbd> springen · Blau: <kbd>←</kbd> <kbd>→</kbd> laufen, <kbd>↑</kbd> springen · Richtung 2× tippen: Dash · in der Luft nochmal springen: Doppelsprung · <kbd>P</kbd> Pause</p>
     <div class="btns">
       <button type="button" class="btn" id="bPause">Pause</button>
-      <button type="button" class="btn" id="bSound">Ton: an</button>
-      <button type="button" class="btn" id="bSettings">Einstellungen</button>
       <button type="button" class="btn" id="bNew">Neues Spiel</button>
     </div>
   </div>
@@ -112,52 +129,84 @@
       <h2 id="settingsModalT">Einstellungen</h2>
       <button type="button" class="modal-x" id="kClose" aria-label="Schließen">×</button>
     </div>
-    <section class="name-box" aria-labelledby="nameSetHead">
-      <div class="theme-head">
-        <h3 id="nameSetHead">Spielername</h3>
-        <span class="theme-hint" id="nameSetHint">Max. 16 Zeichen · nicht „AI“</span>
-      </div>
-      <form class="name-row" id="setNameForm" novalidate>
-        <input type="text" class="name-input" id="setNameInput" maxlength="16" autocomplete="nickname" placeholder="Dein Name" aria-label="Spielername">
-        <button type="submit" class="btn" id="setNameSave">Speichern</button>
-      </form>
-      <p class="key-msg name-set-msg" id="setNameMsg" aria-live="polite"></p>
-    </section>
-    <section class="theme-box" aria-labelledby="themeHead">
-      <div class="theme-head">
-        <h3 id="themeHead">Theme</h3>
-        <span class="theme-hint" id="themeHint"></span>
-      </div>
-      <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Theme auswählen">
-        <button type="button" data-theme="auto">Automatisch</button>
-        <button type="button" data-theme="weihnachten">Weihnachten</button>
-        <button type="button" data-theme="strand">Strand</button>
-      </div>
-    </section>
-    <h3 class="modal-sub">Tastenbelegung</h3>
-    <p class="modal-hint">Klick auf eine Taste und drück die gewünschte neue Taste (<kbd>Esc</kbd> bricht ab). Gegen die KI und online funktionieren beide Seiten. Die Dash-Taste wirkt nur zusammen mit einer Richtungstaste.</p>
-    <div class="key-grid">
-      <section class="key-col">
-        <h3 class="me-h">Rot (links)</h3>
-        <div class="key-row"><span>Links</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.left"></button></div></div>
-        <div class="key-row"><span>Rechts</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.right"></button></div></div>
-        <div class="key-row"><span>Springen</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.jump"></button></div></div>
-        <div class="key-row"><span>Dash <small>(optional)</small></span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.dash"></button><button type="button" class="key-clr" data-clear="p1.dash" aria-label="Dash-Taste für Rot entfernen" title="Belegung entfernen">×</button></div></div>
+    <div class="seg settings-tabs" role="tablist" aria-label="Einstellungsbereiche">
+      <button type="button" role="tab" id="tabGeneral" data-settings-tab="general" aria-selected="true" aria-controls="settingsPanelGeneral">Allgemein</button>
+      <button type="button" role="tab" id="tabControls" data-settings-tab="controls" aria-selected="false" aria-controls="settingsPanelControls">Steuerung</button>
+      <button type="button" role="tab" id="tabAudio" data-settings-tab="audio" aria-selected="false" aria-controls="settingsPanelAudio">Ton</button>
+    </div>
+    <div class="settings-panel" id="settingsPanelGeneral" data-settings-panel="general" role="tabpanel" aria-labelledby="tabGeneral">
+      <section class="name-box" aria-labelledby="nameSetHead">
+        <div class="theme-head">
+          <h3 id="nameSetHead">Spielername</h3>
+          <span class="theme-hint" id="nameSetHint">Max. 16 Zeichen · nicht „AI“</span>
+        </div>
+        <form class="name-row" id="setNameForm" novalidate>
+          <input type="text" class="name-input" id="setNameInput" maxlength="16" autocomplete="nickname" placeholder="Dein Name" aria-label="Spielername">
+          <button type="submit" class="btn" id="setNameSave">Speichern</button>
+        </form>
+        <p class="key-msg name-set-msg" id="setNameMsg" aria-live="polite"></p>
       </section>
-      <section class="key-col">
-        <h3 class="ki-h">Blau (rechts)</h3>
-        <div class="key-row"><span>Links</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.left"></button></div></div>
-        <div class="key-row"><span>Rechts</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.right"></button></div></div>
-        <div class="key-row"><span>Springen</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.jump"></button></div></div>
-        <div class="key-row"><span>Dash <small>(optional)</small></span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.dash"></button><button type="button" class="key-clr" data-clear="p2.dash" aria-label="Dash-Taste für Blau entfernen" title="Belegung entfernen">×</button></div></div>
+      <section class="theme-box" aria-labelledby="themeHead">
+        <div class="theme-head">
+          <h3 id="themeHead">Theme</h3>
+          <span class="theme-hint" id="themeHint"></span>
+        </div>
+        <div class="seg theme-seg" id="themeSeg" role="group" aria-label="Theme auswählen">
+          <button type="button" data-theme="auto">Automatisch</button>
+          <button type="button" data-theme="weihnachten">Weihnachten</button>
+          <button type="button" data-theme="strand">Strand</button>
+        </div>
       </section>
     </div>
-    <div class="key-gen">
-      <div class="key-row"><span>Pause</span><div class="key-act"><button type="button" class="key-btn" data-bind="pause"></button></div></div>
-      <label class="key-toggle">
-        <input type="checkbox" id="kDblTap">
-        <span>Richtung 2× tippen für Dash</span>
-      </label>
+    <div class="settings-panel" id="settingsPanelControls" data-settings-panel="controls" role="tabpanel" aria-labelledby="tabControls" hidden>
+      <h3 class="modal-sub">Tastenbelegung</h3>
+      <p class="modal-hint">Klick auf eine Taste und drück die gewünschte neue Taste (<kbd>Esc</kbd> bricht ab). Gegen die KI und online funktionieren beide Seiten. Die Dash-Taste wirkt nur zusammen mit einer Richtungstaste.</p>
+      <div class="key-grid">
+        <section class="key-col">
+          <h3 class="me-h">Rot (links)</h3>
+          <div class="key-row"><span>Links</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.left"></button></div></div>
+          <div class="key-row"><span>Rechts</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.right"></button></div></div>
+          <div class="key-row"><span>Springen</span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.jump"></button></div></div>
+          <div class="key-row"><span>Dash <small>(optional)</small></span><div class="key-act"><button type="button" class="key-btn" data-bind="p1.dash"></button><button type="button" class="key-clr" data-clear="p1.dash" aria-label="Dash-Taste für Rot entfernen" title="Belegung entfernen">×</button></div></div>
+        </section>
+        <section class="key-col">
+          <h3 class="ki-h">Blau (rechts)</h3>
+          <div class="key-row"><span>Links</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.left"></button></div></div>
+          <div class="key-row"><span>Rechts</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.right"></button></div></div>
+          <div class="key-row"><span>Springen</span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.jump"></button></div></div>
+          <div class="key-row"><span>Dash <small>(optional)</small></span><div class="key-act"><button type="button" class="key-btn" data-bind="p2.dash"></button><button type="button" class="key-clr" data-clear="p2.dash" aria-label="Dash-Taste für Blau entfernen" title="Belegung entfernen">×</button></div></div>
+        </section>
+      </div>
+      <div class="key-gen">
+        <div class="key-row"><span>Pause</span><div class="key-act"><button type="button" class="key-btn" data-bind="pause"></button></div></div>
+        <label class="key-toggle">
+          <input type="checkbox" id="kDblTap">
+          <span>Richtung 2× tippen für Dash</span>
+        </label>
+      </div>
+    </div>
+    <div class="settings-panel" id="settingsPanelAudio" data-settings-panel="audio" role="tabpanel" aria-labelledby="tabAudio" hidden>
+      <section class="audio-box" aria-labelledby="audioMuteHead">
+        <div class="theme-head">
+          <h3 id="audioMuteHead">Ton</h3>
+          <span class="theme-hint" id="audioStateHint">Soundeffekte aktiv</span>
+        </div>
+        <div class="seg audio-seg" id="audioMuteSeg" role="group" aria-label="Ton ein- oder ausschalten">
+          <button type="button" data-audio-mute="false" aria-pressed="true">An</button>
+          <button type="button" data-audio-mute="true" aria-pressed="false">Aus</button>
+        </div>
+      </section>
+      <section class="audio-box audio-vol" id="audioVolBox" aria-labelledby="sfxVolLabel">
+        <div class="audio-vol-head">
+          <label id="sfxVolLabel" for="sfxVolRange">Soundeffekte-Lautstärke</label>
+          <output class="audio-val" id="sfxVolVal" for="sfxVolRange">100 %</output>
+        </div>
+        <input type="range" class="audio-range" id="sfxVolRange" min="0" max="100" step="1" value="100">
+        <div class="audio-test-row">
+          <span class="theme-hint" id="audioVolHint">Gilt für alle Spiel- und Effektgeräusche.</span>
+          <button type="button" class="btn audio-test-btn" id="bAudioTest">Testton</button>
+        </div>
+      </section>
     </div>
     <p class="key-msg" id="kMsg" aria-live="polite"></p>
     <div class="modal-foot">
