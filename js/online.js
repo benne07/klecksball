@@ -3,7 +3,7 @@
 /* Online: Jeder Browser rechnet seinen eigenen Klecks sofort selbst.
    Im 1v1 rechnet den Ball, auf wessen Seite er gerade ist; im 2v2 führt Rot 1 den Ball für alle und füllt freie Plätze per KI. */
 const PEER_PREFIX='klecksball-v1-';
-const SITE_URL='https://benne07.github.io/klecksball/';
+const SITE_URL='https://klecksball.web.app/';
 const PEER_URLS=[
   'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
   'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'
