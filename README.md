@@ -8,7 +8,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 
 - **Gegen KI**: drei Stufen (Leicht, Normal, Profi). Die KI passt ihre Spielweise im Match an dein Stellungsspiel und deine Schläge an.
 - **Zu zweit**: beide an einer Tastatur.
-- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze adaptiv auf (inkl. Abstimmung auf den menschlichen Partner) und Teams lassen sich vor dem Anpfiff wechseln. Läuft direkt auf GitHub Pages oder jedem anderen statischen Webhost.
+- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze adaptiv auf (inkl. Abstimmung auf den menschlichen Partner) und Teams lassen sich vor dem Anpfiff wechseln. Läuft direkt auf Firebase Hosting, GitHub Pages oder jedem anderen statischen Webhost.
 
 ## Steuerung
 
@@ -59,6 +59,26 @@ Im Online-1v1 erscheint nach jedem Match eine Bestenliste mit Platzierung, Spiel
 ### Vorbereitung für ein späteres eigenes Backend
 
 Die Datenzugriffe laufen gekapselt über `LeaderboardStore` in [js/leaderboard.js](js/leaderboard.js). Sobald später ein eigenes Backend (z. B. Cloud Functions mit Firebase Admin SDK) die Ergebnisse validieren soll, reicht es, dort auf die Backend-Endpunkte umzustellen und in [firestore.rules](firestore.rules) `allow create` sowie `allow update` auf `false` zu setzen.
+
+## Hosting mit Firebase Hosting
+
+Klecksball ist für **Firebase Hosting** im kostenlosen **Spark-Tarif** vorbereitet (inklusive automatischem HTTPS unter `https://klecksball.web.app` und `https://klecksball.firebaseapp.com`). Da kein Build-Schritt nötig ist, wird das Projektverzeichnis direkt ausgeliefert – interne Dateien (`README.md`, `AGENTS.md`, `firebase.json`, `firestore.rules`, `firestore.indexes.json` und versteckte Dateien) werden über `ignore` in [firebase.json](firebase.json) automatisch ausgeschlossen.
+
+### Einmalige Einrichtung in der Firebase Console
+
+1. **Hosting aktivieren:** Im Projekt `klecksball` unter **Build → Hosting → Erste Schritte** Firebase Hosting einmalig aktivieren.
+2. **Autorisierte Domains prüfen:** Unter **Build → Authentication → Einstellungen → Autorisierte Domains** sicherstellen, dass `klecksball.web.app` und `klecksball.firebaseapp.com` eingetragen sind (bei einer eigenen Domain diese dort zusätzlich ergänzen).
+
+### Lokal testen & deployen (Firebase CLI)
+
+Voraussetzung ist installiertes Node.js (für `npx`):
+
+- **Bei Firebase anmelden:** `npx -y firebase-tools@latest login`
+- **Lokal mit Hosting-Emulator testen (`http://localhost:5000`):** `npx -y firebase-tools@latest emulators:start --only hosting`
+- **Vorschau-Kanal zum Testen vorab erstellen:** `npx -y firebase-tools@latest hosting:channel:deploy vorschau`
+- **Live deployen (nur Hosting):** `npx -y firebase-tools@latest deploy --only hosting`
+- **Alles zusammen deployen (Hosting + Firestore-Regeln & -Indizes):** `npx -y firebase-tools@latest deploy`
+- **Optional (automatisches Deploy über GitHub Actions):** `npx -y firebase-tools@latest init hosting:github`
 
 ## Einstellungen (config.json)
 
@@ -125,7 +145,9 @@ js/powerups.js    Power-ups
 js/online.js      Online-Modus
 js/render.js      Zeichnen auf dem Canvas
 js/main.js        Hauptschleife, Moduswechsel, Start
-firebase.json     Firebase-CLI-Konfiguration für Firestore
+firebase.json     Firebase-CLI-Konfiguration für Hosting und Firestore
+.firebaserc       Standard-Firebase-Projekt (klecksball)
+.gitignore        Lokale Firebase-Cache- und Log-Dateien von Git ausschließen
 firestore.rules   Sicherheitsregeln für die Online-1v1-Bestenliste
 firestore.indexes.json Zusammengesetzter Firestore-Index (wins, avgPoints)
 ```
