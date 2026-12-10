@@ -6,7 +6,7 @@ const PUK=['turbo','jump','slow','fire'];
 const PU={turbo:{c:'#ffd65a',n:'TURBO!'},jump:{c:'#4fd8ff',n:'SPRUNGFEDER!'},slow:{c:'#a6e05a',n:'SCHLEIM!'},fire:{c:'#ff7a1a',n:'FEUERHAND!'}};
 for(const k of PUK){FX['pu_'+k]={R:42,f:24,c:PU[k].c,w:[PU[k].n]};FXK.push('pu_'+k)}
 const puLife=()=>sec(CFG.powerUps.lifetime),puDur=k=>sec(CFG.powerUps[k].duration);
-let pups=[],puId=0,puT=360,eff=[[0,0,0,0],[0,0,0,0]],puGone=new Set(),pkN=0,pkLast=null,hostPkSeen=null;
+let pups=[],puId=0,puT=360,eff=[[0,0,0,0],[0,0,0,0]],puGone=new Set(),pkN=0,pkLast=null,hostPkSeen={};
 const effOn=(s,k)=>!!eff[s]&&eff[s][PUK.indexOf(k)]>0;
 const puY=p=>p.y+Math.sin(p.a*.06+p.id)*6;
 function resetPU(){pups=[];puT=sec(CFG.powerUps.firstAfter);eff=[[0,0,0,0],[0,0,0,0]];puGone=new Set()}
@@ -30,7 +30,7 @@ function puCheck(){
 }
 function collect(p,side){
   puGone.add(p.id);
-  if(mode!=='online'||role==='host')applyPU(p.id,side);
+  if(mode!=='online'||isHost())applyPU(p.id,side);
   else{pkN++;pkLast=[pkN,p.id,side];sendNow=true}
 }
 function applyPU(id,side){

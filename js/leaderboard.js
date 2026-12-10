@@ -411,7 +411,7 @@ async function onOnline1v1MatchOver(winnerSide,scoreRed,scoreBlue,mid){
   const effMid=mid||`m-${code||'lokal'}-${scoreRed}-${scoreBlue}-${rally||0}`;
   let saveError='';
 
-  if((role==='host'||role==='guest')&&(ms===0||ms===1)&&!recordedMatchIds.has(effMid)){
+  if((ms===0||ms===1)&&!recordedMatchIds.has(effMid)){
     recordedMatchIds.add(effMid);
     const goals=ms===0?scoreRed:scoreBlue;
     const won=winnerSide===ms;

@@ -16,11 +16,12 @@ const CFG_DEFAULT={
     leicht:{speed:.66,error:44,reaction:15,jumpChance:.15,dashChance:0,fireChance:0},
     normal:{speed:.86,error:18,reaction:7,jumpChance:.5,dashChance:.35,fireChance:.25},
     profi:{speed:1,error:5,reaction:2,jumpChance:.9,dashChance:.7,fireChance:.55}},
+  online:{maxSpectators:5},
   firebase:{apiKey:'',authDomain:'',projectId:'',storageBucket:'',messagingSenderId:'',appId:'',collection:'leaderboard_1v1'},
 };
 /* Grenzen, damit ein Tippfehler in config.json das Spiel nicht unspielbar macht */
 const CFG_LIMITS={'ball.radius':[6,60],'player.radius':[12,70],'net.height':[20,330],'rules.pointsToWin':[1,99],'rules.winLead':[1,10],'rules.maxTouches':[1,10],
-  'powerUps.maxOnField':[0,6],'powerUps.intervalMin':[1,120],'powerUps.intervalMax':[1,120],'powerUps.lifetime':[1,120]};
+  'powerUps.maxOnField':[0,6],'powerUps.intervalMin':[1,120],'powerUps.intervalMax':[1,120],'powerUps.lifetime':[1,120],'online.maxSpectators':[0,20]};
 let W=800,H=450,G=400,NX=400;
 const NW=5,STEP=1000/60,FPS=60,AIR=89;
 let CFG,NT,R,BR,HITY,GRAV,SPD,MAXS,courtInit=false;
@@ -48,6 +49,7 @@ const isChristmas=()=>activeTheme()==='weihnachten';
 function applyConfig(c){
   c.rules.pointsToWin=Math.round(c.rules.pointsToWin);c.rules.winLead=Math.round(c.rules.winLead);
   c.rules.maxTouches=Math.round(c.rules.maxTouches);c.powerUps.maxOnField=Math.round(c.powerUps.maxOnField);
+  c.online.maxSpectators=Math.round(c.online.maxSpectators);
   if(c.powerUps.intervalMax<c.powerUps.intervalMin)c.powerUps.intervalMax=c.powerUps.intervalMin;
   if(c.firebase){
     for(const k in c.firebase)if(typeof c.firebase[k]==='string')c.firebase[k]=c.firebase[k].trim();
@@ -87,8 +89,10 @@ const BLOB_COL=[
   {c:'#6f7bff',l:'#d0d4ff',d:'#3b43c4',band:false},
   {c:'#33b8e8',l:'#c2f0ff',d:'#1976a8',band:true}
 ];
+const SLOTS_1V1=['r1','b1'];
 const SLOTS_2V2=['r1','r2','b1','b2'];
-const SLOT_NAME={host:'Rot',guest:'Blau',r1:'Rot 1',r2:'Rot 2',b1:'Blau 1',b2:'Blau 2',watch:'Zuschauer'};
+const SLOT_NAME_1V1={r1:'Rot',b1:'Blau',watch:'Zuschauer'};
+const SLOT_NAME={r1:'Rot 1',r2:'Rot 2',b1:'Blau 1',b2:'Blau 2',watch:'Zuschauer'};
 const START_X4=[175,420,1025,780];
 const RB=['Rot','Blau'],STATES=['wait','intro','play','dead','paused','over'];
 const NAME_KEY='klecks-name',NAME_MAX=16;
@@ -103,7 +107,7 @@ const sanitizeRemoteName=raw=>{const v=validatePlayerName(raw);return v.ok?v.nam
 const mk=(x,side,col=side?2:0)=>({x,y:G-R,vx:0,vy:0,side,col,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,pwLvl:0,pwDir:side?-1:1,trail:[]});
 const newBall=(x,y,vx,vy,held,rot)=>({x,y,vx,vy,held,rot,power:0,trail:[],h:0,lt:-1});
 const $=id=>document.getElementById(id);
-let diff='normal',mode='ki',onlineFmt='1v1',playerName='',peerNames={host:'',guest:'',r2:'',b1:'',b2:''};
+let diff='normal',mode='ki',onlineFmt='1v1',playerName='',peerNames={r1:'',r2:'',b1:'',b2:''};
 try{
   const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;
   const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m;

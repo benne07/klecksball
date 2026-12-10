@@ -13,7 +13,7 @@ function aiObservePos(){
     const nd=Math.max(0,Math.min(1,1-Math.abs(P.x-NX)/NX));
     aiStyle[0].netBias=ema(aiStyle[0].netBias,nd,.15);
     slotNetBias[0]=ema(slotNetBias[0],nd,.18);
-  }else if(is2v2()&&role==='host'){
+  }else if(is2v2()&&isHost()){
     for(let i=0;i<4;i++){
       if(!occ[i])continue;
       const b=B4[i],nd=Math.max(0,Math.min(1,1-Math.abs(b.x-NX)/NX));
@@ -23,7 +23,7 @@ function aiObservePos(){
   }
 }
 function aiObserveHit(b,idx,pwr){
-  const human=mode==='ki'?b.side===0:(is2v2()&&role==='host'&&occ[idx]===1);
+  const human=mode==='ki'?b.side===0:(is2v2()&&isHost()&&occ[idx]===1);
   if(!human)return;
   const st=aiStyle[b.side],nd=Math.max(0,Math.min(1,1-Math.abs(b.x-NX)/NX));
   st.samples++;
@@ -33,7 +33,7 @@ function aiObserveHit(b,idx,pwr){
   if(idx>=0&&idx<4)slotNetBias[idx]=ema(slotNetBias[idx],nd,.28);
 }
 function aiObserveCross(fromSide){
-  const hasHuman=mode==='ki'?fromSide===0:(is2v2()&&role==='host'&&((fromSide===0&&(occ[0]||occ[1]))||(fromSide===1&&(occ[2]||occ[3]))));
+  const hasHuman=mode==='ki'?fromSide===0:(is2v2()&&isHost()&&((fromSide===0&&(occ[0]||occ[1]))||(fromSide===1&&(occ[2]||occ[3]))));
   if(!hasHuman)return;
   const px=predict(),oppSide=1-fromSide;
   if(oppSide?px<=NX:px>=NX)return;
