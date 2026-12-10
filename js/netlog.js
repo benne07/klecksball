@@ -22,6 +22,7 @@ function netLogHasAny(){
   return !!(netLogLastSaved||netLogLoadAll().length);
 }
 function netLogCountPlayers(){
+  if(typeof activePlayerCount==='function')return activePlayerCount();
   if(typeof is2v2==='function'&&is2v2())return Array.isArray(occ)?(occ[0]+occ[1]+occ[2]+occ[3]):1;
   return typeof guestSeen!=='undefined'&&guestSeen?2:1;
 }
@@ -43,6 +44,7 @@ function netLogStart(){
     startedPerf:performance.now(),
     fmt:typeof onlineFmt==='string'?onlineFmt:'1v1',
     role:typeof role==='string'&&role?role:'unknown',
+    isHost:typeof isHost==='function'?isHost():role==='host',
     room:typeof code==='string'?code:'',
     playersMax:netLogCountPlayers(),
     frames:0,hitches50:0,hitches100:0,maxFrameMs:0,
@@ -179,6 +181,7 @@ function netLogBuildSummary(src,reason){
     reason:reason||'over',
     fmt:src.fmt,
     role:src.role,
+    isHost:!!src.isHost,
     room:src.room,
     playersMax:src.playersMax,
     score:[Array.isArray(score)?score[0]|0:0,Array.isArray(score)?score[1]|0:0],

@@ -20,9 +20,13 @@ function setPlayerName(raw,opts){
   if(typeof renderAccountUI==='function')renderAccountUI();
   if(typeof renderSlots==='function')renderSlots();
   if(typeof syncLeaderboardPlayerName==='function')syncLeaderboardPlayerName(playerName);
-  if(mode==='online'&&typeof room!=='undefined'&&room&&typeof role!=='undefined'&&role&&role!=='watch'){
-    sendNow=true;
-    room.presence(payload()).catch(()=>{});
+  if(mode==='online'&&typeof room!=='undefined'&&room&&typeof role!=='undefined'&&role){
+    if(isHost()||role!=='watch'){
+      sendNow=true;
+      room.presence(payload()).catch(()=>{});
+    }else if(typeof room.sendName==='function'){
+      room.sendName(playerName);
+    }
   }
   return res;
 }
@@ -34,9 +38,9 @@ function names(){
     const ms=mySide();
     n=ms===0?['Team Rot (du)','Team Blau']:ms===1?['Team Rot','Team Blau (du)']:['Team Rot','Team Blau'];
   }else if(mode==='online'){
-    const h=role==='host'?(playerName||'Rot'):(peerNames.host||'Rot');
-    const g=role==='guest'?(playerName||'Blau'):(peerNames.guest||'Blau');
-    n=role==='host'?[h+' (du)',g]:role==='guest'?[h,g+' (du)']:[h,g];
+    const h=role==='r1'?(playerName||'Rot'):(occ[0]?(peerNames.r1||'Rot'):'Rot (frei)');
+    const g=role==='b1'?(playerName||'Blau'):(occ[1]?(peerNames.b1||'Blau'):'Blau (frei)');
+    n=role==='r1'?[h+' (du)',g]:role==='b1'?[h,g+' (du)']:[h,g];
   }else n=RB;
   $('n0').textContent=n[0];$('n1').textContent=n[1];
 }
@@ -44,12 +48,12 @@ function setDiff(d){diff=d;for(const b of document.querySelectorAll('#diffSeg bu
 function syncFmtUI(){for(const b of document.querySelectorAll('#onlineSeg button'))b.setAttribute('aria-pressed',b.dataset.f===onlineFmt)}
 function setOnlineFmt(f,user){
   if(f!=='1v1'&&f!=='2v2')return;
-  if(user&&mode==='online'&&room&&role!=='host')return;
+  if(user&&mode==='online'&&room&&!isHost())return;
   const changed=f!==onlineFmt;
   onlineFmt=f;syncCourt();syncFmtUI();
   try{localStorage.setItem('klecks-fmt',f)}catch(e){}
   if(user&&changed&&mode==='online'){
-    if(room&&role==='host')hostSwitchFmt(f);
+    if(room&&isHost())hostSwitchFmt(f);
     else if(!room&&code){
       try{history.replaceState(null,'',hashStr(code,f))}catch(e){}
       P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(0),serveY(),0,0,true,0);
@@ -57,7 +61,7 @@ function setOnlineFmt(f,user){
     }
   }
 }
-const isSim=()=>mode!=='online'||role==='host';
+const isSim=()=>mode!=='online'||(typeof room!=='undefined'&&!!room&&!!room.isHost);
 
 function applyThemeUI(){
   const xmas=isChristmas();

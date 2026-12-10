@@ -11,11 +11,11 @@ function resetRally(){
   ball=newBall(serveX(server),serveY(),0,0,true,0);
   touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
   ai.serveT=45;ai.t=0;aiReroll();aiReroll4();clearReact();state='play';
-  if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;if(typeof groundGrace!=='undefined'){groundGrace=0;groundPend=null}sendNow=true}
+  if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;if(typeof groundGrace!=='undefined'){groundGrace=0;groundPend=null}if(typeof resumeSync!=='undefined')resumeSync=15;sendNow=true}
 }
 function newGame(){
-  if(mode==='online'&&(role!=='host'||!guestSeen))return;
-  if(mode==='online'&&!is2v2()&&role==='host'&&typeof nextOnlineMatchId==='function')matchId=nextOnlineMatchId();
+  if(mode==='online'&&(!isHost()||!hasEnoughPlayers()))return;
+  if(mode==='online'&&!is2v2()&&isHost()&&typeof nextOnlineMatchId==='function')matchId=nextOnlineMatchId();
   score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();if(mode==='online')netLogStart();
 }
 const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
@@ -40,12 +40,12 @@ function afterPoint(){
   if(score[w]>=CFG.rules.pointsToWin&&score[w]-score[1-w]>=CFG.rules.winLead){
     state='over';sfx(880,.6,'triangle',.22);
     const extra=mode==='ki'?` auf Stufe ${DIFF[diff].name}.`+(w===0&&diff!=='profi'?' Probier mal die nächste Stufe.':''):'.';
-    showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
     if(mode==='online'){
       sendNow=true;
       netLogFinish('over',true);
+      hostOverlay();
       if(!is2v2()&&typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
-    }
+    }else showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
   }else resetRally();
 }
 function touch(side){
@@ -104,7 +104,7 @@ function hitBlob(b,idx=b.side,predictOnly=false){
   ball.power=pwr;ball.held=false;b.sq=Math.max(b.sq,.5);
   if(predictOnly){if(cool[idx]<=0&&state==='play')playFx(['hit','dash','fire'][pwr],ball.x,ball.y);cool[idx]=12;sideCool[b.side]=5;sendNow=true;return true}
   ball.h=(ball.h||0)+1;ball.lt=b.side;
-  if(cool[idx]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);aiObserveHit(b,idx,pwr);touch(b.side);if(is2v2()&&role==='host')sendNow=true}
+  if(cool[idx]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);aiObserveHit(b,idx,pwr);touch(b.side);if(is2v2()&&isHost())sendNow=true}
   cool[idx]=12;sideCool[b.side]=5;
   return true;
 }
@@ -125,10 +125,10 @@ function stepBall(h){
   if(ball.y+BR>=G){
     ball.y=G-BR;
     if(state==='play'&&ownBall()){
-      if(is2v2()&&role==='host'){
-        const gSide=ball.x<NX?0:1;
+      if(is2v2()&&isHost()){
+        const gSide=ball.x<NX?0:1,mi=myBlobIdx();
         let nearRemote=false;
-        for(let i=1;i<4;i++)if(occ[i]&&B4[i].side===gSide&&Math.abs(B4[i].x-ball.x)<220){nearRemote=true;break}
+        for(let i=0;i<4;i++)if(i!==mi&&occ[i]&&B4[i].side===gSide&&Math.abs(B4[i].x-ball.x)<220){nearRemote=true;break}
         if(nearRemote){
           if(groundGrace<=0){
             groundGrace=Math.min(7,Math.max(3,Math.ceil(sideMaxRtt(gSide)/2/STEP)+2));

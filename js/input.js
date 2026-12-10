@@ -254,10 +254,27 @@ function assignKey(e){
 /* Eingaben */
 function togglePause(){
   if(!isSim())return;
-  if(state==='play'||state==='dead'){prev=state;state='paused';waitBack=false;showOv('Pause',`Stand ${score[0]} : ${score[1]}.`,'Weiter',resume)}
-  else if(state==='paused'&&!waitBack)resume();
+  if(state==='play'||state==='dead'){
+    prev=state;state='paused';waitBack=false;
+    if(mode==='online'){pauseReason='';sendNow=true;hostOverlay()}
+    else showOv('Pause',`Stand ${score[0]} : ${score[1]}.`,'Weiter',resume);
+  }else if(state==='paused'&&!waitBack){
+    if(mode==='online'&&!hasEnoughPlayers())return;
+    resume();
+  }
 }
-function resume(){state=prev;waitBack=false;hideOv()}
+function resume(){
+  if(mode==='online'&&(!isHost()||!hasEnoughPlayers()))return;
+  state=prev;waitBack=false;
+  if(mode==='online'){
+    pauseReason='';
+    ballK++;
+    ballOwner=ball.held?server:(ball.x<NX?0:1);
+    resumeSync=15;
+    sendNow=true;
+  }
+  hideOv();
+}
 addEventListener('keydown',e=>{
   if(!nameModal.hidden)return;
   if(typeof isAuthModalOpen==='function'&&isAuthModalOpen()){
@@ -308,7 +325,8 @@ for(const b of document.querySelectorAll('.pad button')){
 }
 for(const b of document.querySelectorAll('#diffSeg button'))b.addEventListener('click',()=>{setDiff(b.dataset.d);b.blur()});
 for(const b of document.querySelectorAll('#onlineSeg button'))b.addEventListener('click',()=>{b.blur();initAudio();setOnlineFmt(b.dataset.f,true)});
-$('bSwap').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(role==='host')hostRotateTeams();else guestSwapTeam()});
+if($('bSpec'))$('bSpec').addEventListener('click',e=>{e.currentTarget.blur();initAudio();toggleSpectator()});
+$('bSwap').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(isHost())hostRotateTeams();else guestSwapTeam()});
 for(const b of document.querySelectorAll('[data-m]'))b.addEventListener('click',()=>{b.blur();initAudio();if(b.dataset.m!==mode||b.dataset.m==='online'&&!room)setMode(b.dataset.m,true)});
 $('bPause').addEventListener('click',e=>{e.currentTarget.blur();if(state!=='intro'&&state!=='over'&&state!=='wait')togglePause()});
 for(const b of document.querySelectorAll('#settingsModal [data-settings-tab]')){

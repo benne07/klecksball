@@ -423,13 +423,15 @@ function blobTagInfo(b,idx){
   if(mode==='ki')return idx===0?{label:playerName||'Du',me:true,bot:false}:{label:'AI',me:false,bot:true};
   if(mode==='local')return idx===0?{label:playerName||'Rot',me:true,bot:false}:{label:'Blau',me:false,bot:false};
   if(mode==='online'&&!is2v2()){
-    if(idx===0)return role==='host'?{label:playerName||'Rot',me:true,bot:false}:{label:peerNames.host||'Rot',me:false,bot:false};
-    return role==='guest'?{label:playerName||'Blau',me:true,bot:false}:{label:peerNames.guest||'Blau',me:false,bot:false};
+    const s=SLOTS_1V1[idx],def=SLOT_NAME_1V1[s];
+    if(role===s)return{label:playerName||def,me:true,bot:false};
+    if(!occ[idx])return{label:'Frei',me:false,bot:true};
+    return{label:peerNames[s]||def,me:false,bot:false};
   }
-  const mi=myBlobIdx(),s=SLOTS_2V2[idx],who=idx===0?'host':s;
+  const mi=myBlobIdx(),s=SLOTS_2V2[idx];
   if(idx===mi)return{label:playerName||'Du',me:true,bot:false};
   if(!occ[idx])return{label:'AI',me:false,bot:true};
-  return{label:peerNames[who]||SLOT_NAME[s],me:false,bot:false};
+  return{label:peerNames[s]||SLOT_NAME[s],me:false,bot:false};
 }
 function measureTagWidth(label){
   if(tagWCache[label]!==undefined)return tagWCache[label];

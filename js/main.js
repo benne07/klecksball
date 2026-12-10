@@ -31,10 +31,11 @@ function intro(){
 }
 /* Regeltext unter dem Spielfeld an die Einstellungen anpassen */
 function rulesUI(){
-  const r=CFG.rules;
+  const r=CFG.rules,ms=CFG.online?CFG.online.maxSpectators:5;
   $('rWin').textContent=`${r.pointsToWin} ${r.pointsToWin===1?'Punkt':'Punkte'}`;
   $('rLead').textContent=`${r.winLead} ${r.winLead===1?'Punkt':'Punkten'}`;
   $('rPu').hidden=!CFG.powerUps.enabled;
+  if($('rSpec'))$('rSpec').textContent=ms===0?'keine Zuschauer':`maximal ${ms} Zuschauer`;
 }
 function setMode(m,user){
   if(mode==='online'&&m!=='online')leaveOnline();
