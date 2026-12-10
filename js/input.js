@@ -402,4 +402,5 @@ $('kReset').addEventListener('click',()=>{
 });
 $('bNew').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(mode==='online')newGame();else{score=[0,0];server=0;hud();intro()}});
 $('bCopy').addEventListener('click',e=>{e.currentTarget.blur();copyLink()});
+$('bLog').addEventListener('click',e=>{e.currentTarget.blur();downloadNetLog()});
 renderAudioSettingsUI();

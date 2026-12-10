@@ -4,7 +4,8 @@
 let last=performance.now(),acc=0;
 function frame(ts){
   requestAnimationFrame(frame);
-  const dt=Math.min(100,ts-last);last=ts;
+  const rawDt=ts-last,dt=Math.min(100,rawDt);last=ts;
+  if(mode==='online'&&state==='play')netLogFrame(rawDt);
   acc+=dt;
   while(acc>=STEP){
     if(mode==='online'&&role)onlineStep();
