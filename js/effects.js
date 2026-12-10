@@ -5,7 +5,7 @@ const FX={hit:{R:30,f:20,c:'#ffe14d',w:['BAAAM!','PENG!','ZACK!','BOING!','PATSC
 const FXK=['hit','dash','fire','boom','dust','thud','air'];
 const rr=(a,b)=>a+Math.random()*(b-a);
 function fx(k,x,y){
-  if(mode==='online'){fxLog.push({i:++fxId,k,x:r1(x),y:r1(y)});if(fxLog.length>8)fxLog.shift()}
+  if(mode==='online'){fxLog.push({i:++fxId,k,x:r1(x),y:r1(y)});if(fxLog.length>10)fxLog.shift()}
   playFx(k,x,y);
 }
 function puff(x,y,n,sp){for(let i=0;i<n;i++)parts.push({k:'sand',x:x+rr(-14,14),y:y-2,vx:rr(-sp,sp),vy:rr(-sp*1.1,-1),l:0,m:rr(22,38),r:rr(2,4)})}

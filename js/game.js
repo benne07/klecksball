@@ -89,7 +89,7 @@ function hitBlob(b,idx=b.side,predictOnly=false){
   const nx=dx/d,ny=dy/d;
   ball.x=b.x+nx*m;ball.y=b.y+ny*m;
   if(cool[idx]>0&&ball.power>0){cool[idx]=12;return false}
-  if(!predictOnly&&is2v2()&&sideCool[b.side]>0){cool[idx]=6;return false}
+  if(is2v2()&&sideCool[b.side]>0){cool[idx]=6;return false}
   const fireBuff=effOn(b.side,'fire');
   const airFire=b.pw>0&&!b.pwLvl&&!b.onG;
   const pwr=fireBuff||airFire?2:(b.pw>0?1:0);
