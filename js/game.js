@@ -16,7 +16,7 @@ function resetRally(){
 function newGame(){
   if(mode==='online'&&(role!=='host'||!guestSeen))return;
   if(mode==='online'&&!is2v2()&&role==='host'&&typeof nextOnlineMatchId==='function')matchId=nextOnlineMatchId();
-  score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();
+  score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();if(mode==='online')netLogStart();
 }
 const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
 function startReact(w,ry){
@@ -41,9 +41,10 @@ function afterPoint(){
     state='over';sfx(880,.6,'triangle',.22);
     const extra=mode==='ki'?` auf Stufe ${DIFF[diff].name}.`+(w===0&&diff!=='profi'?' Probier mal die nächste Stufe.':''):'.';
     showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
-    if(mode==='online'&&!is2v2()){
+    if(mode==='online'){
       sendNow=true;
-      if(typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
+      netLogFinish('over',true);
+      if(!is2v2()&&typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
     }
   }else resetRally();
 }
@@ -132,6 +133,7 @@ function stepBall(h){
           if(groundGrace<=0){
             groundGrace=Math.min(7,Math.max(3,Math.ceil(sideMaxRtt(gSide)/2/STEP)+2));
             groundPend={w:1-gSide,fire:ball.power===2,x:ball.x};
+            netLogGroundGrace('triggered');
           }
           ball.power=0;ball.vy=0;ball.vx*=.5;
           return;
