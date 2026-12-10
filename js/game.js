@@ -11,7 +11,7 @@ function resetRally(){
   ball=newBall(serveX(server),serveY(),0,0,true,0);
   touches=[0,0];lastSide=-1;cool=[0,0,0,0];sideCool=[0,0];ballSide=server;dashReq[0]=dashReq[1]=0;
   ai.serveT=45;ai.t=0;aiReroll();aiReroll4();clearReact();state='play';
-  if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;sendNow=true}
+  if(mode==='online'){rally++;ballOwner=is2v2()?0:server;ballK+=5;lastH=-1;ballOff.x=ballOff.y=0;if(typeof groundGrace!=='undefined'){groundGrace=0;groundPend=null}sendNow=true}
 }
 function newGame(){
   if(mode==='online'&&(role!=='host'||!guestSeen))return;
@@ -98,10 +98,10 @@ function hitBlob(b,idx=b.side,predictOnly=false){
     const dir=b.pw>0?(b.pwDir||b.dashDir):Math.max(-1,Math.min(1,nx*2+(Math.abs(b.vx)>.5?Math.sign(b.vx)*.5:0)));
     const S=SPD*(pwr===2?CFG.ball.fireFactor:CFG.ball.dashFactor);
     const hx=airFire?dir:nx*.5+dir*.8,hy=airFire?(ball.y<NT-30?.15:-.35):Math.min(ny,-.3),l=Math.hypot(hx,hy)||1;
-    ball.vx=hx/l*S;ball.vy=hy/l*S;if(!predictOnly)b.pw=0;
+    ball.vx=hx/l*S;ball.vy=hy/l*S;if(pwr>0)b.pw=0;
   }
   ball.power=pwr;ball.held=false;b.sq=Math.max(b.sq,.5);
-  if(predictOnly){cool[idx]=12;sendNow=true;return true}
+  if(predictOnly){if(cool[idx]<=0&&state==='play')playFx(['hit','dash','fire'][pwr],ball.x,ball.y);cool[idx]=12;sideCool[b.side]=5;sendNow=true;return true}
   ball.h=(ball.h||0)+1;ball.lt=b.side;
   if(cool[idx]<=0&&state==='play'){fx(['hit','dash','fire'][pwr],ball.x,ball.y);aiObserveHit(b,idx,pwr);touch(b.side);if(is2v2()&&role==='host')sendNow=true}
   cool[idx]=12;sideCool[b.side]=5;
@@ -124,6 +124,19 @@ function stepBall(h){
   if(ball.y+BR>=G){
     ball.y=G-BR;
     if(state==='play'&&ownBall()){
+      if(is2v2()&&role==='host'){
+        const gSide=ball.x<NX?0:1;
+        let nearRemote=false;
+        for(let i=1;i<4;i++)if(occ[i]&&B4[i].side===gSide&&Math.abs(B4[i].x-ball.x)<220){nearRemote=true;break}
+        if(nearRemote){
+          if(groundGrace<=0){
+            groundGrace=Math.min(7,Math.max(3,Math.ceil(sideMaxRtt(gSide)/2/STEP)+2));
+            groundPend={w:1-gSide,fire:ball.power===2,x:ball.x};
+          }
+          ball.power=0;ball.vy=0;ball.vx*=.5;
+          return;
+        }
+      }
       const fire=ball.power===2;
       fx(fire?'boom':'thud',ball.x,G);
       scoreTo(ball.x<NX?1:0,fire?'Feuerball eingeschlagen!':(isChristmas()?'Der Ball liegt im Schnee':'Der Ball liegt im Sand'),true);
