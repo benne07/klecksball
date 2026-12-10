@@ -40,6 +40,25 @@ rules_version = '2';
 //                            nicht 'ai' unabhängig von Groß-/Kleinschreibung)
 //   - createdAt : timestamp (Pflicht, muss exakt request.time entsprechen)
 //
+// Collection: net_logs
+// Dokument-ID: {logId} (beliebige/automatisch generierte Dokument-ID)
+// Erlaubte Felder (exakt 15 Pflichtfelder, keine Zusatzfelder zulässig):
+//   - uid         : string    (Pflicht, muss exakt request.auth.uid entsprechen)
+//   - fmt         : string    (Pflicht, einer von ['1v1', '2v2'])
+//   - role        : string    (Pflicht, einer von ['r1', 'r2', 'b1', 'b2', 'watch', 'host', 'guest', 'unknown'])
+//   - isHost      : bool      (Pflicht)
+//   - playersMax  : int       (Pflicht, 0..10)
+//   - durationSec : number    (Pflicht, 0..86400)
+//   - avgFps      : number    (Pflicht, 0..300)
+//   - rttAvg      : number    (Pflicht, 0..5000)
+//   - rttMax      : number    (Pflicht, 0..5000)
+//   - adopts      : int       (Pflicht, 0..1000000)
+//   - maxJumpPx   : number    (Pflicht, 0..5000)
+//   - fastDcOpen  : bool      (Pflicht)
+//   - note        : string    (Pflicht, 0..200 Zeichen)
+//   - logJson     : string    (Pflicht, 2..16000 Zeichen)
+//   - createdAt   : timestamp (Pflicht, muss exakt request.time entsprechen)
+//
 // Hinweis zur späteren Backend-Migration:
 // Bei einer Umstellung auf ein eigenes Backend (z. B. Cloud Functions mit
 // Firebase Admin SDK, das Security Rules umgeht) können in leaderboard_1v1/{uid}
@@ -322,6 +341,84 @@ service cloud.firestore {
 
       // Änderungen und Löschungen an Namensreservierungen durch Clients sperren.
       allow update, delete: if false;
+    }
+
+    // ========================================================================
+    // Domänen-Validator für Diagnose-Logs (net_logs)
+    // ========================================================================
+
+    // Prüft Schema, Datentypen, Wertebereiche und Größenlimits für net_logs/{logId}.
+    function isValidNetLog(data) {
+      let allowedFields = [
+        'uid',
+        'fmt',
+        'role',
+        'isHost',
+        'playersMax',
+        'durationSec',
+        'avgFps',
+        'rttAvg',
+        'rttMax',
+        'adopts',
+        'maxJumpPx',
+        'fastDcOpen',
+        'note',
+        'logJson',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             data.fmt is string &&
+             data.fmt in ['1v1', '2v2'] &&
+             data.role is string &&
+             data.role in ['r1', 'r2', 'b1', 'b2', 'watch', 'host', 'guest', 'unknown'] &&
+             data.isHost is bool &&
+             data.playersMax is int &&
+             data.playersMax >= 0 &&
+             data.playersMax <= 10 &&
+             data.durationSec is number &&
+             data.durationSec >= 0 &&
+             data.durationSec <= 86400 &&
+             data.avgFps is number &&
+             data.avgFps >= 0 &&
+             data.avgFps <= 300 &&
+             data.rttAvg is number &&
+             data.rttAvg >= 0 &&
+             data.rttAvg <= 5000 &&
+             data.rttMax is number &&
+             data.rttMax >= 0 &&
+             data.rttMax <= 5000 &&
+             data.adopts is int &&
+             data.adopts >= 0 &&
+             data.adopts <= 1000000 &&
+             data.maxJumpPx is number &&
+             data.maxJumpPx >= 0 &&
+             data.maxJumpPx <= 5000 &&
+             data.fastDcOpen is bool &&
+             data.note is string &&
+             data.note.size() <= 200 &&
+             data.logJson is string &&
+             data.logJson.size() >= 2 &&
+             data.logJson.size() <= 16000 &&
+             data.createdAt is timestamp &&
+             data.createdAt == request.time;
+    }
+
+    // ========================================================================
+    // Collection-Regeln: net_logs/{logId}
+    // ========================================================================
+
+    match /net_logs/{logId} {
+      // Diagnose-Logs dürfen nur eingereicht werden; Lese-, Änderungs- und
+      // Löschzugriffe für Clients sind gesperrt (Auswertung nur über Console / Admin SDK).
+      allow get, list, update, delete: if false;
+
+      // Neuanlage nur für authentifizierte Nutzer mit vollständig validem Log-Schema.
+      allow create: if isAuthenticated() &&
+                       isValidNetLog(request.resource.data);
     }
 
     // ========================================================================

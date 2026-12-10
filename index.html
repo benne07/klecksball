@@ -79,7 +79,6 @@
     <button type="button" class="btn" id="bSwap" hidden>Team wechseln</button>
     <input id="netL" readonly aria-label="Einladungslink">
     <button type="button" class="btn" id="bCopy">Link kopieren</button>
-    <button type="button" class="btn" id="bLog" hidden>Log speichern</button>
   </div>
 
   <div class="pad" id="pad" aria-label="Touch-Steuerung">
@@ -158,6 +157,17 @@
           <button type="button" data-theme="weihnachten">Weihnachten</button>
           <button type="button" data-theme="strand">Strand</button>
         </div>
+      </section>
+      <section class="theme-box" aria-labelledby="netLogHead">
+        <div class="theme-head">
+          <h3 id="netLogHead">Fehler &amp; Netzwerk-Log</h3>
+          <span class="theme-hint" id="netLogHint">Noch keine Online-Runde aufgezeichnet</span>
+        </div>
+        <form class="name-row" id="netLogForm" novalidate>
+          <input type="text" class="name-input" id="netLogNote" maxlength="200" placeholder="Optional: Was ist passiert?" aria-label="Kurze Beschreibung zum Fehler">
+          <button type="submit" class="btn" id="bSendNetLog" disabled>Log senden</button>
+        </form>
+        <p class="key-msg name-set-msg" id="netLogMsg" aria-live="polite"></p>
       </section>
     </div>
     <div class="settings-panel" id="settingsPanelControls" data-settings-panel="controls" role="tabpanel" aria-labelledby="tabControls" hidden>

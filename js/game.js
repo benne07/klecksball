@@ -42,7 +42,7 @@ function afterPoint(){
     const extra=mode==='ki'?` auf Stufe ${DIFF[diff].name}.`+(w===0&&diff!=='profi'?' Probier mal die nächste Stufe.':''):'.';
     if(mode==='online'){
       sendNow=true;
-      netLogFinish('over',true);
+      netLogFinish('over');
       hostOverlay();
       if(!is2v2()&&typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
     }else showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);

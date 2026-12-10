@@ -726,7 +726,7 @@ function becomeHost(){
 }
 function hostSwitchFmt(f){
   if(mode!=='online'||!isHost()||!room)return;
-  netLogFinish('leave',false);
+  netLogFinish('leave');
   onlineFmt=f==='2v2'?'2v2':'1v1';
   try{history.replaceState(null,'',hashStr(code,onlineFmt))}catch(e){}
   room.setFmt(onlineFmt);
@@ -856,7 +856,7 @@ function onClientSlotChange(newSlot){
 }
 function leaveOnline(){
   joinTry++;
-  netLogFinish('leave',false);
+  netLogFinish('leave');
   if(room)room.leave().catch(()=>{});
   room=null;role=null;code='';guestSeen=hostSeen=false;occ=[1,0,0,0];resetNet();
   const pad=$('pad');if(pad)pad.hidden=false;
@@ -1177,7 +1177,7 @@ function applyGame(g){
     const prevSt=state;
     state=st;
     if(st==='play'&&(prevSt==='wait'||prevSt==='over'))netLogStart();
-    if(st==='over')netLogFinish('over',true);
+    if(st==='over')netLogFinish('over');
   }
   if(stChanged||metaChanged){
     guestOverlay();
@@ -1455,4 +1455,4 @@ function onlineStep(){
   if(host&&state==='dead'&&--pauseT<=0)afterPoint();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='online'&&room&&isHost())room.presence(payload()).catch(()=>{})});
-addEventListener('pagehide',()=>{if(typeof netLogFinish==='function')netLogFinish('leave',false);if(room)room.leave().catch(()=>{})});
+addEventListener('pagehide',()=>{if(typeof netLogFinish==='function')netLogFinish('leave');if(room)room.leave().catch(()=>{})});

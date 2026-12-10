@@ -137,6 +137,7 @@ function keysUI(){
 const settingsModal=$('settingsModal'),kMsg=$('kMsg'),kDblTap=$('kDblTap');
 const nameModal=$('nameModal'),nameForm=$('nameForm'),nameInput=$('nameInput'),nameMsg=$('nameMsg');
 const setNameForm=$('setNameForm'),setNameInput=$('setNameInput'),setNameMsg=$('setNameMsg');
+const netLogForm=$('netLogForm'),netLogNote=$('netLogNote'),netLogMsg=$('netLogMsg');
 const sfxVolRange=$('sfxVolRange'),sfxVolVal=$('sfxVolVal'),audioStateHint=$('audioStateHint'),audioVolBox=$('audioVolBox'),audioVolHint=$('audioVolHint'),bAudioTest=$('bAudioTest');
 const SETTINGS_TABS=['general','controls','audio'];
 let settingsTab='general',settingsLastFocus=null,listenSlot=null;
@@ -200,6 +201,7 @@ function renderSettingsModal(){
   for(const b of document.querySelectorAll('#settingsModal [data-clear]'))b.hidden=!getBind(b.dataset.clear);
   kDblTap.checked=!!binds.doubleTapDash;
   if(typeof syncSettingsNameAccountState==='function')syncSettingsNameAccountState();
+  if(typeof renderNetLogSettingsUI==='function')renderNetLogSettingsUI();
   renderAudioSettingsUI();
 }
 function clearHeld(){
@@ -214,6 +216,7 @@ function openSettingsModal(tab='general'){
   if(isSim()&&(state==='play'||state==='dead'))togglePause();
   listenSlot=null;setKeyMsg('');
   setNameInput.value=playerName;setNameMsg.textContent='';
+  if(netLogMsg)netLogMsg.textContent='';
   setSettingsTab(tab);
   if(typeof syncSettingsNameAccountState==='function')syncSettingsNameAccountState();
   settingsModal.hidden=false;$('kClose').focus();
@@ -402,5 +405,14 @@ $('kReset').addEventListener('click',()=>{
 });
 $('bNew').addEventListener('click',e=>{e.currentTarget.blur();initAudio();if(mode==='online')newGame();else{score=[0,0];server=0;hud();intro()}});
 $('bCopy').addEventListener('click',e=>{e.currentTarget.blur();copyLink()});
-$('bLog').addEventListener('click',e=>{e.currentTarget.blur();downloadNetLog()});
+if(netLogForm){
+  netLogForm.addEventListener('submit',async e=>{
+    e.preventDefault();listenSlot=null;initAudio();
+    if(netLogMsg)netLogMsg.textContent='';
+    if(typeof sendNetLogToFirestore!=='function')return;
+    const res=await sendNetLogToFirestore(netLogNote?netLogNote.value:'');
+    if(netLogMsg)netLogMsg.textContent=res&&res.message?res.message:'';
+    if(res&&res.ok&&netLogNote)netLogNote.value='';
+  });
+}
 renderAudioSettingsUI();

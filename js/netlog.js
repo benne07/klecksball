@@ -1,7 +1,7 @@
-/* Klecksball – Hintergrund-Telemetrie & Runden-Logdatei für den Online-Modus */
+/* Klecksball – Hintergrund-Telemetrie (localStorage) & optionales Senden nach Firestore */
 
-const NETLOG_KEY='klecks-netlog',NETLOG_MAX=10,NETLOG_MAX_EV=30;
-let netLogCur=null,netLogLastSaved=null,netLogLastFastDc={opened:false,ordered:null,maxRetransmits:null},netLogBtnT=0;
+const NETLOG_KEY='klecks-netlog',NETLOG_MAX=10,NETLOG_MAX_EV=30,NETLOG_COLLECTION='net_logs',NETLOG_SEND_COOLDOWN_MS=15000;
+let netLogCur=null,netLogLastSaved=null,netLogLastFastDc={opened:false,ordered:null,maxRetransmits:null},netLogSending=false,netLogLastSentAt=0;
 
 function netLogLoadAll(){
   try{
@@ -18,9 +18,6 @@ function netLogSaveEntry(entry){
   try{localStorage.setItem(NETLOG_KEY,JSON.stringify(list))}catch(e){}
   netLogLastSaved=entry;
 }
-function netLogHasAny(){
-  return !!(netLogLastSaved||netLogLoadAll().length);
-}
 function netLogCountPlayers(){
   if(typeof activePlayerCount==='function')return activePlayerCount();
   if(typeof is2v2==='function'&&is2v2())return Array.isArray(occ)?(occ[0]+occ[1]+occ[2]+occ[3]):1;
@@ -31,14 +28,9 @@ function netLogPushEv(ev){
   ev.t=Math.round(performance.now()-netLogCur.startedPerf);
   netLogCur.events.push(ev);
 }
-function netLogUpdateUI(){
-  const b=typeof $==='function'?$('bLog'):null;
-  if(!b)return;
-  b.hidden=!(mode==='online'&&(!!netLogCur||netLogHasAny()));
-}
 function netLogStart(){
   if(mode!=='online')return;
-  if(netLogCur)netLogFinish('restart',false);
+  if(netLogCur)netLogFinish('restart');
   netLogCur={
     startedAt:Date.now(),
     startedPerf:performance.now(),
@@ -57,7 +49,7 @@ function netLogStart(){
     hits2v2:{sent:0,accepted:0,rejected:{slot:0,state:0,cool:0,stale:0,bounds:0,dist:0},groundGrace:0,groundSaved:0,groundScored:0},
     events:[]
   };
-  netLogUpdateUI();
+  renderNetLogSettingsUI();
 }
 function netLogSyncPlayers(){
   if(!netLogCur)return;
@@ -235,24 +227,7 @@ function netLogBuildSummary(src,reason){
     events:src.events.slice()
   };
 }
-function netLogFilename(entry){
-  const d=new Date(),p2=n=>String(n).padStart(2,'0');
-  const stamp=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}_${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}`;
-  return`klecksball-log-${entry.fmt||'online'}-${stamp}.json`;
-}
-function downloadNetLogEntry(entry){
-  if(!entry)return false;
-  try{
-    const blob=new Blob([JSON.stringify(entry,null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');
-    a.href=url;a.download=netLogFilename(entry);a.hidden=true;
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1500);
-    return true;
-  }catch(e){return false}
-}
-function netLogFinish(reason='over',autoDownload=false){
+function netLogFinish(reason='over'){
   if(!netLogCur){
     if(reason==='leave')netLogLastFastDc={opened:false,ordered:null,maxRetransmits:null};
     return null;
@@ -261,30 +236,108 @@ function netLogFinish(reason='over',autoDownload=false){
   netLogCur=null;
   if(reason==='leave')netLogLastFastDc={opened:false,ordered:null,maxRetransmits:null};
   if(reason!=='over'&&src.frames<60&&(typeof rally!=='number'||rally<=0)){
-    netLogUpdateUI();
+    renderNetLogSettingsUI();
     return null;
   }
   const entry=netLogBuildSummary(src,reason);
   netLogSaveEntry(entry);
-  netLogUpdateUI();
-  if(autoDownload)downloadNetLogEntry(entry);
+  renderNetLogSettingsUI();
   return entry;
 }
-function downloadNetLog(){
-  const entry=netLogCur?netLogBuildSummary(netLogCur,'snapshot'):(netLogLastSaved||netLogLoadAll().slice(-1)[0]||null);
-  if(!entry)return false;
-  const ok=downloadNetLogEntry(entry);
-  const b=typeof $==='function'?$('bLog'):null;
-  if(ok&&b){
-    b.textContent='Gespeichert';
-    clearTimeout(netLogBtnT);
-    netLogBtnT=setTimeout(()=>{b.textContent='Log speichern'},1600);
+function netLogCurrentOrLatest(){
+  if(netLogCur&&(netLogCur.frames>0||netLogCur.txFast+netLogCur.txRel+netLogCur.rxFast+netLogCur.rxRel>0)){
+    return netLogBuildSummary(netLogCur,'live');
   }
-  return ok;
+  return netLogLastSaved||netLogLoadAll().slice(-1)[0]||null;
+}
+function netLogCompactJson(entry){
+  let s=JSON.stringify(entry);
+  if(s.length<=15500)return s;
+  const copy={...entry,events:Array.isArray(entry.events)?entry.events.slice():[]};
+  while(copy.events.length>0){
+    copy.events.pop();
+    s=JSON.stringify(copy);
+    if(s.length<=15500)return s;
+  }
+  delete copy.ua;
+  s=JSON.stringify(copy);
+  return s.length<=15500?s:s.slice(0,15500);
+}
+function renderNetLogSettingsUI(){
+  const hint=typeof $==='function'?$('netLogHint'):null;
+  const btn=typeof $==='function'?$('bSendNetLog'):null;
+  const saved=netLogLoadAll();
+  const cur=netLogCurrentOrLatest();
+  if(hint){
+    if(netLogCur){
+      hint.textContent=saved.length?`Aktive ${netLogCur.fmt}-Runde · ${saved.length} gespeichert`:`Aktive ${netLogCur.fmt}-Runde`;
+    }else if(saved.length){
+      const last=saved[saved.length-1];
+      const sc=Array.isArray(last.score)?`${last.score[0]}:${last.score[1]}`:'0:0';
+      hint.textContent=`${saved.length} ${saved.length===1?'Runde':'Runden'} gespeichert · Letzte: ${last.fmt||'online'} (${sc})`;
+    }else{
+      hint.textContent='Noch keine Online-Runde aufgezeichnet';
+    }
+  }
+  if(btn){
+    btn.disabled=netLogSending||!cur;
+    btn.textContent=netLogSending?'Sende …':'Log senden';
+  }
+}
+const netLogUpdateUI=renderNetLogSettingsUI;
+async function sendNetLogToFirestore(rawNote=''){
+  if(netLogSending)return{ok:false,message:'Wird bereits gesendet …'};
+  const waitSec=Math.ceil((NETLOG_SEND_COOLDOWN_MS-(Date.now()-netLogLastSentAt))/1000);
+  if(netLogLastSentAt&&waitSec>0){
+    return{ok:false,message:`Bitte warte noch ${waitSec} s, bevor du das nächste Log sendest.`};
+  }
+  const entry=netLogCurrentOrLatest();
+  if(!entry)return{ok:false,message:'Noch keine Online-Runde zum Senden vorhanden.'};
+  if(typeof isFirebaseConfigured!=='function'||!isFirebaseConfigured()||typeof ensureFirebase!=='function'){
+    return{ok:false,message:'Firebase ist aktuell nicht konfiguriert.'};
+  }
+  netLogSending=true;
+  renderNetLogSettingsUI();
+  try{
+    const {db,uid}=await ensureFirebase();
+    if(!uid)return{ok:false,message:'Anmeldung bei Firebase fehlgeschlagen.'};
+    const validRoles=['r1','r2','b1','b2','watch','host','guest','unknown'];
+    const doc={
+      uid,
+      fmt:entry.fmt==='1v1'||entry.fmt==='2v2'?entry.fmt:'2v2',
+      role:validRoles.includes(entry.role)?entry.role:'unknown',
+      isHost:Boolean(entry.isHost),
+      playersMax:Math.max(0,Math.min(10,Math.round(Number(entry.playersMax)||0))),
+      durationSec:Math.max(0,Math.min(86400,Number(entry.durationSec)||0)),
+      avgFps:Math.max(0,Math.min(300,Number(entry.perf&&entry.perf.avgFps)||0)),
+      rttAvg:Math.max(0,Math.min(5000,Number(entry.rtt&&entry.rtt.avg)||0)),
+      rttMax:Math.max(0,Math.min(5000,Number(entry.rtt&&entry.rtt.max)||0)),
+      adopts:Math.max(0,Math.min(1000000,Math.round(Number(entry.ball&&entry.ball.adopts)||0))),
+      maxJumpPx:Math.max(0,Math.min(5000,Number(entry.ball&&entry.ball.maxJumpPx)||0)),
+      fastDcOpen:Boolean(entry.net&&entry.net.fastDc&&entry.net.fastDc.opened),
+      note:String(rawNote||'').trim().slice(0,200),
+      logJson:netLogCompactJson(entry),
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    };
+    await db.collection(NETLOG_COLLECTION).add(doc);
+    netLogLastSentAt=Date.now();
+    const noteEl=typeof $==='function'?$('netLogNote'):null;
+    if(noteEl)noteEl.value='';
+    return{ok:true,message:'Netzwerk-Log wurde gesendet. Danke!'};
+  }catch(err){
+    const code=err&&err.code?String(err.code):'';
+    if(code==='permission-denied'){
+      return{ok:false,message:'Senden abgelehnt – Firestore-Regeln für net_logs sind noch nicht aktiv.'};
+    }
+    return{ok:false,message:'Netzwerk-Log konnte nicht gesendet werden. Prüf bitte deine Internetverbindung.'};
+  }finally{
+    netLogSending=false;
+    renderNetLogSettingsUI();
+  }
 }
 window.klecksNetLog={
-  latest:()=>netLogLastSaved||netLogLoadAll().slice(-1)[0]||null,
+  latest:netLogCurrentOrLatest,
   all:netLogLoadAll,
-  download:downloadNetLog,
-  clear:()=>{try{localStorage.removeItem(NETLOG_KEY)}catch(e){}netLogLastSaved=null;netLogUpdateUI()}
+  send:sendNetLogToFirestore,
+  clear:()=>{try{localStorage.removeItem(NETLOG_KEY)}catch(e){}netLogLastSaved=null;renderNetLogSettingsUI()}
 };
