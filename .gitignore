@@ -8,3 +8,7 @@ ui-debug.log
 # Betriebssystem-Dateien
 .DS_Store
 Thumbs.db
+
+# Lokale Agent-Skills (von Firebase CLI erzeugt)
+.agents/
+skills-lock.json
