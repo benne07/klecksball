@@ -981,7 +981,7 @@ function payload(){
       p.em=em;
       p.bs=B4.map(blobPack);
       p.bl={o:0,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc0:touches[0],tc1:touches[1],lt:ball.lt,sc:(sideCool[0]>0?1:0)|(sideCool[1]>0?2:0)};
-      p.g={fmt:'2v2',occ:[occ[0],occ[1],occ[2],occ[3]],nms:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?playerName:peerNames[sl]):''),wc:watchCount,mw:maxSpectators(),rs:pauseReason,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+      p.g={fmt:'2v2',occ:[occ[0],occ[1],occ[2],occ[3]],nms:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?playerName:peerNames[sl]):''),wc:watchCount,mw:maxSpectators(),rs:pauseReason,mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
     }else{
       if(lastRemTs.host!=null){p.et=lastRemTs.host;p.eh=Math.round(tn-lastRemRecv.host)}
       const mb=myBlob();if(mb)p.me=blobPack(mb);
@@ -1176,14 +1176,21 @@ function applyGame(g){
   if(stChanged){
     const prevSt=state;
     state=st;
-    if(st==='play'&&(prevSt==='wait'||prevSt==='over'))netLogStart();
+    if(st==='play'&&(prevSt==='wait'||prevSt==='over')){
+      if(typeof markMatchStarted==='function')markMatchStarted();
+      netLogStart();
+    }
     if(st==='over')netLogFinish('over');
   }
   if(stChanged||metaChanged){
     guestOverlay();
     netUI();
-    if(stChanged&&st==='over'&&!is2v2()&&typeof onOnline1v1MatchOver==='function'){
-      onOnline1v1MatchOver(score[0]>score[1]?0:1,score[0],score[1],matchId);
+    if(stChanged&&st==='over'){
+      if(!is2v2()&&typeof onOnline1v1MatchOver==='function'){
+        onOnline1v1MatchOver(score[0]>score[1]?0:1,score[0],score[1],matchId);
+      }else if(is2v2()&&typeof trackFinishedMatch==='function'){
+        trackFinishedMatch({modeType:'online_2v2',winnerSide:score[0]>score[1]?0:1,scoreRed:score[0],scoreBlue:score[1],matchId});
+      }
     }
   }
 }

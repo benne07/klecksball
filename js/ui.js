@@ -20,6 +20,7 @@ function setPlayerName(raw,opts){
   if(typeof renderAccountUI==='function')renderAccountUI();
   if(typeof renderSlots==='function')renderSlots();
   if(typeof syncLeaderboardPlayerName==='function')syncLeaderboardPlayerName(playerName);
+  if(typeof syncTrackedPlayerName==='function')syncTrackedPlayerName(playerName);
   if(mode==='online'&&typeof room!=='undefined'&&room&&typeof role!=='undefined'&&role){
     if(isHost()||role!=='watch'){
       sendNow=true;

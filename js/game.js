@@ -15,7 +15,12 @@ function resetRally(){
 }
 function newGame(){
   if(mode==='online'&&(!isHost()||!hasEnoughPlayers()))return;
-  if(mode==='online'&&!is2v2()&&isHost()&&typeof nextOnlineMatchId==='function')matchId=nextOnlineMatchId();
+  if(mode==='online'){
+    if(isHost()&&typeof nextOnlineMatchId==='function')matchId=nextOnlineMatchId();
+  }else if(typeof nextOfflineMatchId==='function'){
+    matchId=nextOfflineMatchId(mode==='ki'?'ki':'local');
+  }
+  if(typeof markMatchStarted==='function')markMatchStarted();
   score=[0,0];server=0;hud();resetPU();resetAiStyle();resetRally();hideOv();if(mode==='online')netLogStart();
 }
 const msgText=w=>mode==='ki'?(w===0?'Punkt für dich!':'Punkt für die KI'):is2v2()?`Punkt für Team ${RB[w]}!`:`Punkt für ${RB[w]}!`;
@@ -45,7 +50,11 @@ function afterPoint(){
       netLogFinish('over');
       hostOverlay();
       if(!is2v2()&&typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
-    }else showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
+      else if(is2v2()&&typeof trackFinishedMatch==='function')trackFinishedMatch({modeType:'online_2v2',winnerSide:w,scoreRed:score[0],scoreBlue:score[1],matchId});
+    }else{
+      showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
+      if(typeof trackFinishedMatch==='function')trackFinishedMatch({modeType:mode,difficulty:mode==='ki'?diff:'',winnerSide:w,scoreRed:score[0],scoreBlue:score[1],matchId});
+    }
   }else resetRally();
 }
 function touch(side){

@@ -59,6 +59,50 @@ rules_version = '2';
 //   - logJson     : string    (Pflicht, 2..16000 Zeichen)
 //   - createdAt   : timestamp (Pflicht, muss exakt request.time entsprechen)
 //
+// Collection: matches
+// Dokument-ID: {uid}_{matchId} (exakt request.auth.uid + '_' + matchId)
+// Hinweis: Schreibgeschütztes Einzelspiel-Protokoll (kein Lesen/Ändern/Löschen durch Clients,
+//          kein öffentliches Leaderboard).
+// Erlaubte Felder (exakt 18 Pflichtfelder, keine Zusatzfelder zulässig):
+//   - uid             : string    (Pflicht, muss exakt request.auth.uid entsprechen)
+//   - name            : string    (Pflicht, 1..16 Zeichen, getrimmt >= 1 Zeichen,
+//                                  nicht 'ai' unabhängig von Groß-/Kleinschreibung)
+//   - mode            : string    (Pflicht, einer von ['ki', 'local', 'online_1v1', 'online_2v2'])
+//   - difficulty      : string    (Pflicht, einer von ['', 'leicht', 'normal', 'profi'])
+//   - modeKey         : string    (Pflicht, einer von ['ki_leicht', 'ki_normal', 'ki_profi',
+//                                  'local', 'online_1v1', 'online_2v2'])
+//   - matchId         : string    (Pflicht, 1..64 Zeichen, ^[a-zA-Z0-9_-]{1,64}$)
+//   - side            : string    (Pflicht, einer von ['red', 'blue', 'local'])
+//   - slot            : string    (Pflicht, einer von ['r1', 'r2', 'b1', 'b2', 'local'])
+//   - won             : bool      (Pflicht, konsistent mit myGoals > oppGoals)
+//   - scoreRed        : int       (Pflicht, 0..200, != scoreBlue)
+//   - scoreBlue       : int       (Pflicht, 0..200, != scoreRed)
+//   - myGoals         : int       (Pflicht, 0..200, konsistent mit side/scoreRed/scoreBlue)
+//   - oppGoals        : int       (Pflicht, 0..200, konsistent mit side/scoreRed/scoreBlue)
+//   - humanPlayers    : int       (Pflicht, 1..4, abhängig vom Modus)
+//   - powerUpsEnabled : bool      (Pflicht)
+//   - pointsToWin     : int       (Pflicht, 1..99)
+//   - durationSec     : number    (Pflicht, 0..86400)
+//   - createdAt       : timestamp (Pflicht, muss exakt request.time entsprechen)
+//
+// Collection: player_stats
+// Dokument-ID: {uid} (entspricht request.auth.uid des jeweiligen Spielers)
+// Hinweis: Private aggregierte Spielerstatistik über alle Modi (nur Eigentümer-get,
+//          kein list, kein öffentliches Leaderboard).
+// Erlaubte Felder (exakt 8 Pflichtfelder, keine Zusatzfelder zulässig):
+//   - name         : string    (Pflicht, 1..16 Zeichen, getrimmt >= 1 Zeichen,
+//                               nicht 'ai' unabhängig von Groß-/Kleinschreibung)
+//   - totalMatches : int       (Pflicht, >= 1, == Summe aller 6 byMode-Buckets.matches)
+//   - totalWins    : int       (Pflicht, 0..totalMatches, == Summe aller 6 byMode-Buckets.wins)
+//   - totalPoints  : int       (Pflicht, 0..totalMatches*200, == Summe aller 6 byMode-Buckets.totalPoints)
+//   - byMode       : map       (Pflicht, exakt die 6 Schlüssel ['ki_leicht', 'ki_normal',
+//                               'ki_profi', 'local', 'online_1v1', 'online_2v2'], jeweils mit
+//                               exakt ['matches', 'wins', 'totalPoints', 'avgPoints'])
+//   - lastMatchId  : string    (Pflicht, 1..64 Zeichen, ^[a-zA-Z0-9_-]{1,64}$)
+//   - lastMode     : string    (Pflicht, einer von ['ki_leicht', 'ki_normal', 'ki_profi',
+//                               'local', 'online_1v1', 'online_2v2'])
+//   - updatedAt    : timestamp (Pflicht, muss exakt request.time entsprechen)
+//
 // Hinweis zur späteren Backend-Migration:
 // Bei einer Umstellung auf ein eigenes Backend (z. B. Cloud Functions mit
 // Firebase Admin SDK, das Security Rules umgeht) können in leaderboard_1v1/{uid}
@@ -419,6 +463,358 @@ service cloud.firestore {
       // Neuanlage nur für authentifizierte Nutzer mit vollständig validem Log-Schema.
       allow create: if isAuthenticated() &&
                        isValidNetLog(request.resource.data);
+    }
+
+    // ========================================================================
+    // Gemeinsame Validatoren für allgemeines Spiel-Tracking (matches & player_stats)
+    // ========================================================================
+
+    // Prüft einen gültigen Spielernamen (1..16 Zeichen, getrimmt nicht leer, nicht 'ai').
+    function isValidTrackingPlayerName(name) {
+      return name is string &&
+             name.size() >= 1 &&
+             name.size() <= 16 &&
+             name.trim().size() >= 1 &&
+             name.lower() != 'ai' &&
+             name.trim().lower() != 'ai';
+    }
+
+    // Prüft eine gültige Match-ID (1..64 Zeichen, nur [a-zA-Z0-9_-]).
+    function isValidMatchId(matchId) {
+      return matchId is string &&
+             matchId.size() >= 1 &&
+             matchId.size() <= 64 &&
+             matchId.matches('^[a-zA-Z0-9_-]{1,64}$');
+    }
+
+    // ========================================================================
+    // Domänen-Validator für Einzelspiel-Protokolle (matches)
+    // ========================================================================
+
+    // Prüft Schema, Typen, Wertebereiche und Modus-/Seiten-Konsistenz für matches/{docId}.
+    function isValidMatchRecord(data) {
+      let allowedFields = [
+        'uid',
+        'name',
+        'mode',
+        'difficulty',
+        'modeKey',
+        'matchId',
+        'side',
+        'slot',
+        'won',
+        'scoreRed',
+        'scoreBlue',
+        'myGoals',
+        'oppGoals',
+        'humanPlayers',
+        'powerUpsEnabled',
+        'pointsToWin',
+        'durationSec',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+             hasRequiredFields(allowedFields) &&
+             data.uid is string &&
+             data.uid == request.auth.uid &&
+             isValidTrackingPlayerName(data.name) &&
+             data.mode is string &&
+             data.mode in ['ki', 'local', 'online_1v1', 'online_2v2'] &&
+             data.difficulty is string &&
+             data.difficulty in ['', 'leicht', 'normal', 'profi'] &&
+             data.modeKey is string &&
+             data.modeKey in ['ki_leicht', 'ki_normal', 'ki_profi', 'local', 'online_1v1', 'online_2v2'] &&
+             isValidMatchId(data.matchId) &&
+             data.side is string &&
+             data.side in ['red', 'blue', 'local'] &&
+             data.slot is string &&
+             data.slot in ['r1', 'r2', 'b1', 'b2', 'local'] &&
+             data.won is bool &&
+             data.scoreRed is int &&
+             data.scoreRed >= 0 &&
+             data.scoreRed <= 200 &&
+             data.scoreBlue is int &&
+             data.scoreBlue >= 0 &&
+             data.scoreBlue <= 200 &&
+             data.scoreRed != data.scoreBlue &&
+             data.myGoals is int &&
+             data.myGoals >= 0 &&
+             data.myGoals <= 200 &&
+             data.oppGoals is int &&
+             data.oppGoals >= 0 &&
+             data.oppGoals <= 200 &&
+             data.humanPlayers is int &&
+             data.humanPlayers >= 1 &&
+             data.humanPlayers <= 4 &&
+             data.powerUpsEnabled is bool &&
+             data.pointsToWin is int &&
+             data.pointsToWin >= 1 &&
+             data.pointsToWin <= 99 &&
+             data.durationSec is number &&
+             data.durationSec >= 0 &&
+             data.durationSec <= 86400 &&
+             data.createdAt is timestamp &&
+             data.createdAt == request.time &&
+             // Modus-Matrix
+             (
+               (
+                 data.mode == 'ki' &&
+                 data.difficulty in ['leicht', 'normal', 'profi'] &&
+                 data.modeKey == 'ki_' + data.difficulty &&
+                 data.side == 'red' &&
+                 data.slot == 'r1' &&
+                 data.humanPlayers == 1
+               ) ||
+               (
+                 data.mode == 'local' &&
+                 data.difficulty == '' &&
+                 data.modeKey == 'local' &&
+                 data.side == 'local' &&
+                 data.slot == 'local' &&
+                 data.humanPlayers == 2
+               ) ||
+               (
+                 data.mode == 'online_1v1' &&
+                 data.difficulty == '' &&
+                 data.modeKey == 'online_1v1' &&
+                 data.side in ['red', 'blue'] &&
+                 data.slot in ['r1', 'b1'] &&
+                 data.humanPlayers == 2
+               ) ||
+               (
+                 data.mode == 'online_2v2' &&
+                 data.difficulty == '' &&
+                 data.modeKey == 'online_2v2' &&
+                 data.side in ['red', 'blue'] &&
+                 data.slot in ['r1', 'r2', 'b1', 'b2'] &&
+                 data.humanPlayers >= 1 &&
+                 data.humanPlayers <= 4
+               )
+             ) &&
+             // Seiten-/Slot-/Tor-Konsistenz
+             (
+               (
+                 data.side == 'blue' &&
+                 data.slot in ['b1', 'b2'] &&
+                 data.myGoals == data.scoreBlue &&
+                 data.oppGoals == data.scoreRed
+               ) ||
+               (
+                 data.side == 'red' &&
+                 data.slot in ['r1', 'r2'] &&
+                 data.myGoals == data.scoreRed &&
+                 data.oppGoals == data.scoreBlue
+               ) ||
+               (
+                 data.side == 'local' &&
+                 data.slot == 'local' &&
+                 data.myGoals == data.scoreRed &&
+                 data.oppGoals == data.scoreBlue
+               )
+             ) &&
+             // Sieg-/Niederlagen-Konsistenz
+             data.won == (data.myGoals > data.oppGoals);
+    }
+
+    // ========================================================================
+    // Collection-Regeln: matches/{docId}
+    // ========================================================================
+
+    match /matches/{docId} {
+      // Einzelspiel-Protokolle sind für Clients schreibgeschützt (kein Lesen, Ändern, Löschen).
+      allow get, list, update, delete: if false;
+
+      // Neuanlage nur für authentifizierte Nutzer unter eigener {uid}_{matchId}.
+      allow create: if isAuthenticated() &&
+                       isValidMatchRecord(request.resource.data) &&
+                       docId == request.auth.uid + '_' + request.resource.data.matchId;
+    }
+
+    // ========================================================================
+    // Domänen-Validatoren für private Spielerstatistik (player_stats)
+    // ========================================================================
+
+    // Prüft Schema (exakt 4 Pflichtfelder) und Nullwerte eines unbespielten Modus-Buckets.
+    // Hinweis: b.size() == 4 && b.keys().hasAll(bucketKeys) ist äquivalent zu
+    // hasOnly + hasAll, spart aber eine doppelte .keys()-Auswertung (Ausdruckslimit).
+    function isEmptyModeBucket(b, bucketKeys) {
+      return b is map &&
+             b.size() == 4 &&
+             b.keys().hasAll(bucketKeys) &&
+             b.matches is int &&
+             b.matches == 0 &&
+             b.wins is int &&
+             b.wins == 0 &&
+             b.totalPoints is int &&
+             b.totalPoints == 0 &&
+             b.avgPoints is number &&
+             b.avgPoints == 0;
+    }
+
+    // Create-Pfad: Erstmalige Anlage von player_stats/{uid} mit genau einem Match.
+    // Der aktive Bucket (data.lastMode) trägt die Startwerte; die übrigen 5 Buckets
+    // müssen exakt genullt sein.
+    function isValidPlayerStatsCreate(data) {
+      let allowedFields = [
+        'name',
+        'totalMatches',
+        'totalWins',
+        'totalPoints',
+        'byMode',
+        'lastMatchId',
+        'lastMode',
+        'updatedAt'
+      ];
+      let modeKeys = [
+        'ki_leicht',
+        'ki_normal',
+        'ki_profi',
+        'local',
+        'online_1v1',
+        'online_2v2'
+      ];
+      let bucketKeys = ['matches', 'wins', 'totalPoints', 'avgPoints'];
+      let bm = data.byMode;
+      let cur = bm[data.lastMode];
+
+      return data.size() == 8 &&
+             data.keys().hasAll(allowedFields) &&
+             isValidTrackingPlayerName(data.name) &&
+             isValidMatchId(data.lastMatchId) &&
+             data.lastMode is string &&
+             data.lastMode in modeKeys &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time &&
+             data.totalMatches is int &&
+             data.totalMatches == 1 &&
+             data.totalWins is int &&
+             (data.totalWins == 0 || data.totalWins == 1) &&
+             data.totalPoints is int &&
+             data.totalPoints >= 0 &&
+             data.totalPoints <= 200 &&
+             bm is map &&
+             bm.size() == 6 &&
+             bm.keys().hasAll(modeKeys) &&
+             cur is map &&
+             cur.size() == 4 &&
+             cur.keys().hasAll(bucketKeys) &&
+             cur.matches is int &&
+             cur.matches == 1 &&
+             cur.wins is int &&
+             cur.wins == data.totalWins &&
+             cur.totalPoints is int &&
+             cur.totalPoints == data.totalPoints &&
+             cur.avgPoints is number &&
+             cur.avgPoints >= 0 &&
+             cur.avgPoints <= 200 &&
+             math.abs(cur.avgPoints - cur.totalPoints) <= 0.05 &&
+             (data.lastMode == 'ki_leicht' || isEmptyModeBucket(bm.ki_leicht, bucketKeys)) &&
+             (data.lastMode == 'ki_normal' || isEmptyModeBucket(bm.ki_normal, bucketKeys)) &&
+             (data.lastMode == 'ki_profi' || isEmptyModeBucket(bm.ki_profi, bucketKeys)) &&
+             (data.lastMode == 'local' || isEmptyModeBucket(bm.local, bucketKeys)) &&
+             (data.lastMode == 'online_1v1' || isEmptyModeBucket(bm.online_1v1, bucketKeys)) &&
+             (data.lastMode == 'online_2v2' || isEmptyModeBucket(bm.online_2v2, bucketKeys));
+    }
+
+    // Update-Pfad A: Reine Namensänderung (nur name und updatedAt dürfen sich ändern).
+    function isValidPlayerStatsRenameUpdate(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly(['name', 'updatedAt']) &&
+             'name' in newData &&
+             'updatedAt' in newData &&
+             isValidTrackingPlayerName(newData.name) &&
+             newData.updatedAt is timestamp &&
+             newData.updatedAt == request.time;
+    }
+
+    // Update-Pfad B: Neues Match verbuchen.
+    // Durch byMode.diff(oldData.byMode).affectedKeys().hasOnly([newData.lastMode])
+    // bleiben die übrigen 5 Buckets garantiert unverändert, sodass nur der aktive
+    // Bucket gegen seinen Vorgängerzustand geprüft werden muss (Ausdruckslimit).
+    function isValidPlayerStatsMatchUpdate(newData, oldData) {
+      let allowedFields = [
+        'name',
+        'totalMatches',
+        'totalWins',
+        'totalPoints',
+        'byMode',
+        'lastMatchId',
+        'lastMode',
+        'updatedAt'
+      ];
+      let modeKeys = [
+        'ki_leicht',
+        'ki_normal',
+        'ki_profi',
+        'local',
+        'online_1v1',
+        'online_2v2'
+      ];
+      let bucketKeys = ['matches', 'wins', 'totalPoints', 'avgPoints'];
+      let cur = newData.byMode[newData.lastMode];
+      let prev = oldData.byMode[newData.lastMode];
+
+      return newData.size() == 8 &&
+             newData.keys().hasAll(allowedFields) &&
+             isValidTrackingPlayerName(newData.name) &&
+             isValidMatchId(newData.lastMatchId) &&
+             newData.lastMatchId != oldData.lastMatchId &&
+             newData.lastMode is string &&
+             newData.lastMode in modeKeys &&
+             newData.updatedAt is timestamp &&
+             newData.updatedAt == request.time &&
+             newData.totalMatches is int &&
+             newData.totalMatches == oldData.totalMatches + 1 &&
+             newData.totalWins is int &&
+             (
+               newData.totalWins - oldData.totalWins == 0 ||
+               newData.totalWins - oldData.totalWins == 1
+             ) &&
+             newData.totalPoints is int &&
+             newData.totalPoints >= oldData.totalPoints &&
+             newData.totalPoints <= oldData.totalPoints + 200 &&
+             newData.byMode is map &&
+             newData.byMode.size() == 6 &&
+             newData.byMode.diff(oldData.byMode).affectedKeys().hasOnly([newData.lastMode]) &&
+             cur is map &&
+             cur.size() == 4 &&
+             cur.keys().hasAll(bucketKeys) &&
+             cur.matches is int &&
+             cur.matches == prev.matches + 1 &&
+             cur.wins is int &&
+             cur.wins == prev.wins + (newData.totalWins - oldData.totalWins) &&
+             cur.totalPoints is int &&
+             cur.totalPoints == prev.totalPoints + (newData.totalPoints - oldData.totalPoints) &&
+             cur.avgPoints is number &&
+             cur.avgPoints >= 0 &&
+             cur.avgPoints <= 200 &&
+             math.abs(cur.avgPoints * cur.matches - cur.totalPoints) <= 0.05 * cur.matches;
+    }
+
+    // ========================================================================
+    // Collection-Regeln: player_stats/{uid}
+    // ========================================================================
+
+    match /player_stats/{uid} {
+      // Privater Einzelabruf nur für den Eigentümer (inkl. tx.get in Transaktionen).
+      allow get: if isOwner(uid);
+
+      // Keine Listenabfragen (kein Collection-Scan, kein öffentliches Leaderboard).
+      allow list: if false;
+
+      // Erstmalige Anlage nur durch den Eigentümer mit genau einem verbuchten Match.
+      allow create: if isOwner(uid) &&
+                       isValidPlayerStatsCreate(request.resource.data);
+
+      // Aktualisierung nur durch den Eigentümer als reine Namensänderung oder Match-Fortschreibung.
+      allow update: if isOwner(uid) &&
+                       (
+                         isValidPlayerStatsRenameUpdate(request.resource.data, resource.data) ||
+                         isValidPlayerStatsMatchUpdate(request.resource.data, resource.data)
+                       );
+
+      // Löschen von Spielerstatistiken durch Clients dauerhaft sperren.
+      allow delete: if false;
     }
 
     // ========================================================================

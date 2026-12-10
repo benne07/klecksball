@@ -413,6 +413,14 @@ async function shouldReuseAnonymousUser(db,auth,cleanName,prevGuestName){
         if(matchesExistingGuestName(cleanName,d&&d.name))return true;
       }
     }catch(e){}
+    try{
+      const statsCol=typeof PLAYER_STATS_COLLECTION==='string'?PLAYER_STATS_COLLECTION:'player_stats';
+      const snap=await db.collection(statsCol).doc(auth.currentUser.uid).get();
+      if(snap.exists){
+        const d=snap.data();
+        if(matchesExistingGuestName(cleanName,d&&d.name))return true;
+      }
+    }catch(e){}
   }
   return false;
 }
