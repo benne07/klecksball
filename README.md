@@ -8,7 +8,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 
 - **Gegen KI**: drei Stufen (Leicht, Normal, Profi). Die KI passt ihre Spielweise im Match an dein Stellungsspiel und deine Schläge an.
 - **Zu zweit**: beide an einer Tastatur.
-- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze adaptiv auf (inkl. Abstimmung auf den menschlichen Partner) und Teams lassen sich vor dem Anpfiff wechseln. Läuft direkt auf Firebase Hosting, GitHub Pages oder jedem anderen statischen Webhost.
+- **Online**: eins gegen eins oder zwei gegen zwei (plus Zuschauer) über einen Einladungslink direkt im Browser per WebRTC (PeerJS) – ohne Konto und ohne eigenen Server. Im 2v2 füllt die KI freie Plätze adaptiv auf (inkl. Abstimmung auf den menschlichen Partner) und Teams lassen sich vor dem Anpfiff wechseln. Sowohl im 1v1 als auch im 2v2 kannst du per Knopf jederzeit in den Zuschauer-Modus wechseln (Standard: maximal 5 Zuschauer) oder einen freien bzw. KI-Platz übernehmen; sind weniger als 2 aktive Spieler im Feld, pausiert das Spiel automatisch. Läuft direkt auf Firebase Hosting, GitHub Pages oder jedem anderen statischen Webhost.
 
 ## Steuerung
 
@@ -121,6 +121,7 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 | `ai.<stufe>.error` | wie weit die KI danebenliegt (Pixel) | 44 / 18 / 5 |
 | `ai.<stufe>.reaction` | Reaktionszeit in Bildern | 15 / 7 / 2 |
 | `ai.<stufe>.jumpChance` / `dashChance` / `fireChance` | Wahrscheinlichkeit für Sprung, Dash, Feuerball (0 bis 1) | |
+| `online.maxSpectators` | Höchstzahl gleichzeitiger Zuschauer im 1v1 und 2v2 | 5 |
 | `firebase.apiKey` / `authDomain` / `projectId` / `storageBucket` / `messagingSenderId` / `appId` | Web-App-Zugangsdaten aus der Firebase Console für die Online-1v1-Bestenliste | `""` |
 | `firebase.collection` | Name der Firestore-Collection für die Online-1v1-Bestenliste | `"leaderboard_1v1"` |
 
