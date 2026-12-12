@@ -139,7 +139,7 @@ const nameModal=$('nameModal'),nameForm=$('nameForm'),nameInput=$('nameInput'),n
 const setNameForm=$('setNameForm'),setNameInput=$('setNameInput'),setNameMsg=$('setNameMsg');
 const netLogForm=$('netLogForm'),netLogNote=$('netLogNote'),netLogMsg=$('netLogMsg');
 const sfxVolRange=$('sfxVolRange'),sfxVolVal=$('sfxVolVal'),audioStateHint=$('audioStateHint'),audioVolBox=$('audioVolBox'),audioVolHint=$('audioVolHint'),bAudioTest=$('bAudioTest');
-const SETTINGS_TABS=['general','controls','audio'];
+const SETTINGS_TABS=['general','skins','controls','audio'];
 let settingsTab='general',settingsLastFocus=null,listenSlot=null;
 const setKeyMsg=txt=>{kMsg.textContent=txt||''};
 const dashOffWarning=()=>!binds.doubleTapDash&&!binds.p1.dash&&!binds.p2.dash?'Hinweis: Dash ist aktuell weder auf einer Taste noch per Doppeltippen aktiv.':'';
@@ -191,6 +191,7 @@ function setSettingsTab(tab){
 }
 function renderSettingsModal(){
   applyThemeUI();
+  if(typeof renderSkinsUI==='function')renderSkinsUI();
   for(const b of document.querySelectorAll('#settingsModal [data-bind]')){
     const slot=b.dataset.bind,code=getBind(slot),isL=listenSlot===slot;
     b.textContent=isL?'Taste drücken …':keyLabel(code);
@@ -373,7 +374,10 @@ $('kDone').addEventListener('click',()=>{
   closeSettingsModal();
 });
 settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)closeSettingsModal()});
-for(const b of document.querySelectorAll('#themeSeg button'))b.addEventListener('click',()=>{listenSlot=null;initAudio();setTheme(b.dataset.theme,true);renderSettingsModal();setKeyMsg('');b.blur()});
+if($('bSkins'))$('bSkins').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openSettingsModal('skins')});
+for(const b of document.querySelectorAll('[data-map-skin]'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setMapSkin==='function')setMapSkin(b.dataset.mapSkin,true);renderSettingsModal();setKeyMsg('');b.blur()});
+for(const b of document.querySelectorAll('[data-char-skin]'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setCharSkin==='function')setCharSkin(b.dataset.charSkin,true);renderSettingsModal();setKeyMsg('');b.blur()});
+for(const b of document.querySelectorAll('#charSkin2Seg button'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setCharSkin2==='function')setCharSkin2(b.dataset.charSkin2,true);renderSettingsModal();setKeyMsg('');b.blur()});
 for(const b of document.querySelectorAll('#settingsModal [data-bind]'))b.addEventListener('click',()=>{listenSlot=listenSlot===b.dataset.bind?null:b.dataset.bind;setKeyMsg(listenSlot?'Drück eine Taste (Esc zum Abbrechen).':'');renderSettingsModal()});
 for(const b of document.querySelectorAll('#settingsModal [data-clear]'))b.addEventListener('click',()=>{const s=b.dataset.clear;setBind(s,'');if(listenSlot===s)listenSlot=null;saveBinds();renderSettingsModal();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning()||'Belegung entfernt.')});
 kDblTap.addEventListener('change',()=>{binds.doubleTapDash=kDblTap.checked;saveBinds();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning())});
@@ -397,8 +401,7 @@ if(sfxVolRange){
 if(bAudioTest)bAudioTest.addEventListener('click',e=>{e.currentTarget.blur();if(typeof playTestSfx==='function')playTestSfx()});
 $('kReset').addEventListener('click',()=>{
   binds=cloneDefaultBinds();listenSlot=null;saveBinds();
-  themeSaved=false;try{localStorage.removeItem('klecks-theme')}catch(e){}
-  setTheme(CFG.theme||'auto',false);
+  if(typeof resetSkinsToDefault==='function')resetSkinsToDefault();
   if(typeof resetAudioSettings==='function')resetAudioSettings();
   renderSettingsModal();keysUI();if(state==='intro')intro();
   setKeyMsg('Standardeinstellungen wiederhergestellt.');

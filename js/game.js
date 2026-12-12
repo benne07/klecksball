@@ -150,7 +150,7 @@ function stepBall(h){
       }
       const fire=ball.power===2;
       fx(fire?'boom':'thud',ball.x,G);
-      scoreTo(ball.x<NX?1:0,fire?'Feuerball eingeschlagen!':(isChristmas()?'Der Ball liegt im Schnee':'Der Ball liegt im Sand'),true);
+      scoreTo(ball.x<NX?1:0,fire?'Feuerball eingeschlagen!':(isChristmasMap()?'Der Ball liegt im Schnee':'Der Ball liegt im Sand'),true);
     }
     ball.power=0;ball.vy=-Math.abs(ball.vy)*.45;ball.vx*=.7;
   }

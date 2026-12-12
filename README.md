@@ -20,7 +20,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 | Doppelsprung | in der Luft nochmal springen | in der Luft nochmal springen |
 | Pause | <kbd>P</kbd> | <kbd>P</kbd> |
 
-Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über einen Klick auf deinen Avatar oben rechts öffnest du das Menü mit den **Einstellungen**, gegliedert in die drei Reiter **Allgemein** (Spielername, Theme: Automatisch, Weihnachten oder Strand), **Steuerung** (alle Steuertasten frei anpassen, optionale Dash-Taste, Doppeltippen für den Dash) und **Ton** (Soundeffekte an/aus sowie Lautstärkeregler mit Testton). Deine Einstellungen werden lokal im Browser gespeichert.
+Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über einen Klick auf deinen Avatar oben rechts öffnest du das Menü mit **Skins & Kosmetiks** und den **Einstellungen**, gegliedert in die vier Reiter **Allgemein** (Spielername, Fehler & Netzwerk-Log), **Skins** (Map-Skin und Charakter-Kosmetik getrennt wählbar, Standard ist jeweils der aktuelle Saison-Skin; im Online-Modus legt der Host die Map für alle fest, Charakter-Kosmetiks wählt jeder Spieler selbst für alle sichtbar), **Steuerung** (alle Steuertasten frei anpassen, optionale Dash-Taste, Doppeltippen für den Dash) und **Ton** (Soundeffekte an/aus sowie Lautstärkeregler mit Testton). Über den Knopf **Skins** neben der Bestenliste gelangst du ebenfalls direkt zur Skin-Auswahl. Deine Einstellungen werden lokal im Browser gespeichert.
 
 ## Regeln und Spezialmoves
 
@@ -96,7 +96,8 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 
 | Eintrag | Bedeutung | Standard |
 |---|---|---|
-| `theme` | Farb- und Karten-Theme: `auto` (bis 27.12. Weihnachten, sonst Strand), `weihnachten` oder `strand` | `auto` |
+| `skins.map` | Map-Skin: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachten, sonst Strand), `weihnachten` oder `strand` | `auto` |
+| `skins.character` | Charakter-Kosmetik: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachtsmütze, sonst ohne), `santa` oder `none` | `auto` |
 | `ball.radius` | Größe des Balls | 22 |
 | `ball.gravity` | wie schnell der Ball fällt | 0.22 |
 | `ball.hitSpeed` | Tempo nach einem normalen Schlag | 9.8 |
@@ -136,6 +137,7 @@ index.html        Seite: Spielfeld, Knöpfe, Regeln
 config.json       Einstellungen
 css/style.css     Aussehen
 js/config.js      Standardeinstellungen, Laden der config.json, gemeinsamer Spielzustand
+js/skins.js       Skins & Kosmetiks, Saison-Standard, Vorschauen und Online-Sync-Helfer
 js/audio.js       Töne
 js/ui.js          Overlay, Punkteanzeige
 js/leaderboard.js Online-1v1-Bestenliste (Firestore, Popup, Endstand)

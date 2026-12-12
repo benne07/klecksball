@@ -149,7 +149,7 @@ function sceneChristmas(){
   ctx.fill();
 }
 function scene(){
-  if(isChristmas()){sceneChristmas();return}
+  if(isChristmasMap()){sceneChristmas();return}
   ensureBgCache(false);
   const S=W/800,seaTop=G-104,sandTop=G-42;
   ctx.drawImage(bgCv,0,0,W,H);
@@ -160,7 +160,7 @@ function scene(){
   for(let x=0;x<=W;x+=16)ctx.lineTo(x,sandTop-1+Math.sin((x+t*.8)*.045)*2.4);
   ctx.lineTo(W,sandTop+6);ctx.closePath();ctx.fill();
 }
-function shadow(x,hgt,rx){const k=Math.max(.35,1-hgt/260);ctx.fillStyle=isChristmas()?`rgba(35,65,105,${.28*k})`:`rgba(120,70,20,${.28*k})`;ctx.beginPath();ctx.ellipse(x,G+4,rx*k,6*k,0,0,7);ctx.fill()}
+function shadow(x,hgt,rx){const k=Math.max(.35,1-hgt/260);ctx.fillStyle=isChristmasMap()?`rgba(35,65,105,${.28*k})`:`rgba(120,70,20,${.28*k})`;ctx.beginPath();ctx.ellipse(x,G+4,rx*k,6*k,0,0,7);ctx.fill()}
 function netChristmas(){
   ctx.fillStyle='rgba(35,65,105,.3)';ctx.beginPath();ctx.ellipse(NX,G+4,16,5,0,0,7);ctx.fill();
   ctx.fillStyle='#15402d';ctx.fillRect(NX-NW,NT,NW*2,G-NT);
@@ -179,7 +179,7 @@ function netChristmas(){
   drawStar(NX,NT,NW+6.5,NW+1.5);ctx.fill();ctx.stroke();
 }
 function net(){
-  if(isChristmas()){netChristmas();return}
+  if(isChristmasMap()){netChristmas();return}
   ctx.fillStyle='rgba(120,70,20,.3)';ctx.beginPath();ctx.ellipse(NX,G+4,16,5,0,0,7);ctx.fill();
   ctx.fillStyle='#1d3b47';ctx.fillRect(NX-NW,NT,NW*2,G-NT);
   ctx.fillStyle='#fff';for(let y=NT+8;y<G;y+=26)ctx.fillRect(NX-NW,y,NW*2,11);
@@ -206,7 +206,10 @@ function getBlobGrad(b,c){
   blobGradCache[key]=g;
   return g;
 }
-function blob(b){
+function drawBlobCosmetic(b,idx=b.side){
+  if(blobCharSkin(b,idx)==='santa')drawSantaHat(b);
+}
+function blob(b,idx=b.side){
   const c=BLOB_COL[b.col]||COL[b.side],sx=1+b.sq*.16,sy=1-b.sq*.16;
   ctx.save();ctx.translate(b.x,b.y+R);ctx.scale(sx,sy);
   blobPath();
@@ -226,7 +229,7 @@ function blob(b){
     }
   }
   drawBlobFace(b);
-  if(isChristmas())drawSantaHat(b);
+  drawBlobCosmetic(b,idx);
   ctx.restore();
 }
 function drawBlobFace(b){
@@ -347,7 +350,7 @@ function drawGingerbreadBall(){
   ctx.fillStyle='#2ed573';ctx.beginPath();ctx.arc(BR*.17,BR*.48,BR*.075,0,7);ctx.fill();
 }
 function drawBall(){
-  const n=ball.trail.length,hot=ball.power===2,xmas=isChristmas();
+  const n=ball.trail.length,hot=ball.power===2,xmas=isChristmasMap();
   for(let i=0;i<n;i++){const p=ball.trail[i],k=i/n;ctx.fillStyle=hot?`rgba(255,${120+k*100|0},30,${.35*k})`:`rgba(255,255,255,${.4*k})`;ctx.beginPath();ctx.arc(p.x,p.y,BR*(.35+.6*k),0,7);ctx.fill()}
   if(ball.power>0){const g=ctx.createRadialGradient(ball.x,ball.y,BR*.6,ball.x,ball.y,BR*(hot?2.8:2));g.addColorStop(0,hot?'rgba(255,200,60,.85)':'rgba(220,250,255,.7)');g.addColorStop(1,hot?'rgba(255,70,0,0)':'rgba(127,227,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(ball.x,ball.y,BR*(hot?2.8:2),0,7);ctx.fill()}
   if(ball.held){const p=.5+.5*Math.sin(t*.12);ctx.strokeStyle=`rgba(255,255,255,${.35+.4*p})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(ball.x,ball.y,BR+6+p*4,0,7);ctx.stroke()}
@@ -371,7 +374,7 @@ function drawBall(){
   }
 }
 function dots(){
-  const y=G+30,S=W/800,xmas=isChristmas();
+  const y=G+30,S=W/800,xmas=isChristmasMap();
   for(let s=0;s<2;s++)for(let i=0;i<CFG.rules.maxTouches;i++){
     const x=s?W-26*S-i*20*S:26*S+i*20*S;
     ctx.beginPath();ctx.arc(x,y,6.5*S,0,7);
@@ -388,7 +391,7 @@ function banner(){
   ctx.globalAlpha=1;
 }
 function drawParts(){
-  const xmas=isChristmas();
+  const xmas=isChristmasMap();
   for(const p of parts){
     const k=p.l/p.m;
     if(p.k==='sand')ctx.fillStyle=xmas?`rgba(235,246,255,${1-k})`:`rgba(214,160,80,${1-k})`;
@@ -442,7 +445,7 @@ function measureTagWidth(label){
 }
 function drawTag(b,idx){
   const{label,me,bot}=blobTagInfo(b,idx);
-  const sc=W/800>1.3?1.12:1,hasEff=eff[b.side]?.some(v=>v>0),hatOff=isChristmas()?Math.round(R*.55):0;
+  const sc=W/800>1.3?1.12:1,hasEff=eff[b.side]?.some(v=>v>0),hatOff=hasBlobHat(b,idx)?Math.round(R*.55):0;
   const rawY=b.y-R*1.2-(hasEff?56:22)-hatOff;
   ctx.save();
   ctx.font='800 13px Nunito, sans-serif';
@@ -472,7 +475,7 @@ function drawTag(b,idx){
 function draw(){
   fit();
   ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);
-  if(shake){ctx.fillStyle=isChristmas()?'#cfe3f5':'#e8b663';ctx.fillRect(0,0,W,H);ctx.translate(rr(-shake,shake),rr(-shake,shake))}
+  if(shake){ctx.fillStyle=isChristmasMap()?'#cfe3f5':'#e8b663';ctx.fillRect(0,0,W,H);ctx.translate(rr(-shake,shake),rr(-shake,shake))}
   scene();
   for(const s of scorch){ctx.fillStyle=`rgba(45,25,12,${.5*(1-s.t/s.m)})`;ctx.beginPath();ctx.ellipse(s.x,G+6,54,9,0,0,7);ctx.fill()}
   const bx=ball.x,by=ball.y;ball.x+=ballOff.x;ball.y+=ballOff.y;
@@ -483,9 +486,9 @@ function draw(){
   shadow(ball.x,G-BR-ball.y,BR*1.1);
   net();drawPU();
   for(const{b}of order)blobTrail(b);
-  for(const{b}of order)blob(b);
+  for(const{b,i}of order)blob(b,i);
   drawParts();
-  for(const{b}of order)drawEff(b);
+  for(const{b,i}of order)drawEff(b,i);
   drawBall();
   for(const{b,i}of order)drawTag(b,i);
   ball.x=bx;ball.y=by;

@@ -1,5 +1,8 @@
 {
-  "theme": "auto",
+  "skins": {
+    "map": "auto",
+    "character": "auto"
+  },
   "ball": {
     "radius": 22,
     "gravity": 0.22,
