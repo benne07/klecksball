@@ -166,7 +166,18 @@
     </div>
     <div class="settings-panel" id="settingsPanelSkins" data-settings-panel="skins" role="tabpanel" aria-labelledby="tabSkins" hidden>
       <p class="season-banner" id="seasonBanner"></p>
-      <section class="theme-box" aria-labelledby="mapSkinHead">
+      <div class="skin-lock-box" id="skinLockBox">
+        <div class="skin-lock-copy">
+          <strong>Nur mit Konto verfügbar</strong>
+          <p>Melde dich an oder registriere dich, um eigene Map-Skins und Charakter-Kosmetiks auszuwählen und für deinen Charakter zu speichern. Im Gastmodus gilt immer der aktuelle Saison-Standard.</p>
+        </div>
+        <div class="skin-lock-btns">
+          <button type="button" class="btn acct-btn" id="skinToLogin">Anmelden</button>
+          <button type="button" class="btn acct-btn acct-reg" id="skinToReg">Registrieren</button>
+        </div>
+      </div>
+      <div class="skin-sections" id="skinSections">
+        <section class="theme-box" aria-labelledby="mapSkinHead">
         <div class="theme-head">
           <h3 id="mapSkinHead">Map-Skin</h3>
           <span class="theme-hint" id="mapSkinHint"></span>
@@ -227,6 +238,7 @@
           <button type="button" data-char-skin2="none">Ohne</button>
         </div>
       </section>
+      </div>
     </div>
     <div class="settings-panel" id="settingsPanelControls" data-settings-panel="controls" role="tabpanel" aria-labelledby="tabControls" hidden>
       <h3 class="modal-sub">Tastenbelegung</h3>
