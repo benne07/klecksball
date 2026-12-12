@@ -70,11 +70,12 @@ function drawPU(){
     ctx.restore();
   }
 }
-function drawEff(b){
+function drawEff(b,idx=b.side){
   const e=eff[b.side],on=[];for(let i=0;i<4;i++)if(e[i]>0)on.push(i);
+  const hatOff=(typeof hasBlobHat==='function'&&hasBlobHat(b,idx))?Math.round(R*.55):0;
   on.forEach((i,n)=>{
     if(e[i]<90&&(e[i]/6|0)%2)return;
-    const k=PUK[i],x=b.x+(n-(on.length-1)/2)*30,y=b.y-R*1.2-24-(isChristmas()?Math.round(R*.55):0),f=Math.min(1,e[i]/puDur(k));
+    const k=PUK[i],x=b.x+(n-(on.length-1)/2)*30,y=b.y-R*1.2-24-hatOff,f=Math.min(1,e[i]/puDur(k));
     ctx.save();ctx.translate(x,y);
     ctx.fillStyle=PU[k].c;ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#14141a';ctx.stroke();
     ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,15.5,-Math.PI/2,-Math.PI/2+f*Math.PI*2);ctx.stroke();

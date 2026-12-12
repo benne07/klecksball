@@ -20,7 +20,7 @@ Ein kleines Strand-Volleyballspiel im Browser: zwei Kleckse, ein Netz und ein Wa
 | Doppelsprung | in der Luft nochmal springen | in der Luft nochmal springen |
 | Pause | <kbd>P</kbd> | <kbd>P</kbd> |
 
-Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über einen Klick auf deinen Avatar oben rechts öffnest du das Menü mit den **Einstellungen**, gegliedert in die drei Reiter **Allgemein** (Spielername, Theme: Automatisch, Weihnachten oder Strand), **Steuerung** (alle Steuertasten frei anpassen, optionale Dash-Taste, Doppeltippen für den Dash) und **Ton** (Soundeffekte an/aus sowie Lautstärkeregler mit Testton). Deine Einstellungen werden lokal im Browser gespeichert.
+Gegen die KI (und online) steuerst du mit beiden Tastenbelegungen; springen geht zusätzlich mit der <kbd>Leertaste</kbd>, solange sie nicht anderweitig belegt ist. Beim ersten Start legst du deinen Spielernamen fest (gespeichert im Browser, änderbar unter **Einstellungen**); er erscheint über deinem Klecks, und der Name `AI` bleibt für Bots reserviert. Über einen Klick auf deinen Avatar oben rechts öffnest du das Menü mit **Skins & Kosmetiks** und den **Einstellungen**, gegliedert in die vier Reiter **Allgemein** (Spielername, Fehler & Netzwerk-Log), **Skins** (Map-Skin und Charakter-Kosmetik getrennt wählbar, Standard ist jeweils der aktuelle Saison-Skin; im Online-Modus legt der Host die Map für alle fest, Charakter-Kosmetiks wählt jeder Spieler selbst für alle sichtbar), **Steuerung** (alle Steuertasten frei anpassen, optionale Dash-Taste, Doppeltippen für den Dash) und **Ton** (Soundeffekte an/aus sowie Lautstärkeregler mit Testton). Über den Knopf **Skins** neben der Bestenliste gelangst du ebenfalls direkt zur Skin-Auswahl. Deine Einstellungen werden lokal im Browser gespeichert.
 
 ## Regeln und Spezialmoves
 
@@ -44,15 +44,17 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 
 Zum Spielen reicht weiterhin allein ein Spielername (Gastmodus). Wer sich für spätere Errungenschaften ein Konto anlegen möchte, findet oben rechts jederzeit **Anmelden** und **Registrieren** (mit einem eindeutigen Spielernamen – unabhängig von Groß-/Kleinschreibung und nicht `AI` – sowie einem Passwort mit mindestens 6 Zeichen). Registrierst du dich im selben Browser mit demselben Namen, den du schon als Gast genutzt hast, wird dein bestehender Gast-Benutzer samt Online-1v1-Bestenlisten-Stand direkt in das Konto übernommen. Ein Klick auf den Avatar oben rechts öffnet jederzeit das Menü für **Einstellungen**, **Anmelden** / **Registrieren** (im Gastmodus) bzw. **Mein Konto** (zum Wechseln der Avatar-Farbe) und **Abmelden** (wenn angemeldet).
 
-## Online-1v1-Bestenliste (Firebase)
+## Online-1v1-Bestenliste & Spiel-Tracking (Firebase)
 
 Im Online-1v1 erscheint nach jedem Match eine Bestenliste mit Platzierung, Spielernamen, gesamten Siegen (erster ist der Spieler mit den meisten Siegen) und durchschnittlich erzielten Toren pro Match. Die Gesamtpunkte (`totalPoints`) werden mitgespeichert, aber nicht angezeigt. Über den Knopf **Bestenliste** unten rechts neben den Spielmodi lässt sich jederzeit das vollständige Popup öffnen.
+
+Zusätzlich werden alle abgeschlossenen Partien – also auch Spiele **gegen die KI** (inklusive Schwierigkeitsgrad), **Zu zweit** und **Online 2v2** – im Hintergrund in Firestore (`matches` und `player_stats`) mitgespeichert. Eine öffentliche Bestenliste gibt es weiterhin ausschließlich für **Online 1v1**.
 
 ### Einrichtung in der Firebase Console (kostenloser Spark-Tarif)
 
 1. **Datenbank anlegen:** Im eigenen Firebase-Projekt unter **Build → Firestore Database → Datenbank erstellen** die **Standard Edition** (Datenbank-ID `(default)`) im **Produktionsmodus** wählen (z. B. Standort `eur3` oder `europe-west3`). *Hinweis: Firestore Standard bleibt im Spark-Tarif kostenlos; die Enterprise Edition erfordert den kostenpflichtigen Blaze-Tarif.*
 2. **Anmeldemethoden aktivieren:** Unter **Build → Authentication → Anmeldemethode** die Anbieter **Anonym** (für Gast-Einträge in der Bestenliste) sowie **E-Mail/Passwort** (für optionale Spielerkonten) aktivieren.
-3. **Sicherheitsregeln übernehmen:** Den Inhalt von [firestore.rules](firestore.rules) unter **Firestore Database → Regeln** einfügen und veröffentlichen (alternativ per `npx -y firebase-tools@latest deploy --only firestore`), damit neben `leaderboard_1v1` auch `users` und `usernames` freigeschaltet sind.
+3. **Sicherheitsregeln übernehmen:** Den Inhalt von [firestore.rules](firestore.rules) unter **Firestore Database → Regeln** einfügen und veröffentlichen (alternativ per `npx -y firebase-tools@latest deploy --only firestore`), damit neben `leaderboard_1v1` auch `users`, `usernames`, `matches`, `player_stats` und `net_logs` freigeschaltet sind.
 4. **Zusammengesetzten Index anlegen:** Unter **Firestore Database → Indizes → Zusammengesetzt** einen Index für die Collection `leaderboard_1v1` mit `wins` (Absteigend) und `avgPoints` (Absteigend) anlegen (entspricht [firestore.indexes.json](firestore.indexes.json)). Fehlt der Index zunächst, sortiert der Client vorübergehend lokal nach.
 5. **Web-App-Konfiguration eintragen:** In der Firebase Console unter **Projekteinstellungen → Deine Apps → Web-App (`</>`)** die Zugangsdaten kopieren und in [config.json](config.json) unter `"firebase"` eintragen.
 
@@ -94,7 +96,8 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 
 | Eintrag | Bedeutung | Standard |
 |---|---|---|
-| `theme` | Farb- und Karten-Theme: `auto` (bis 27.12. Weihnachten, sonst Strand), `weihnachten` oder `strand` | `auto` |
+| `skins.map` | Map-Skin: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachten, sonst Strand), `weihnachten` oder `strand` | `auto` |
+| `skins.character` | Charakter-Kosmetik: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachtsmütze, sonst ohne), `santa` oder `none` | `auto` |
 | `ball.radius` | Größe des Balls | 22 |
 | `ball.gravity` | wie schnell der Ball fällt | 0.22 |
 | `ball.hitSpeed` | Tempo nach einem normalen Schlag | 9.8 |
@@ -134,9 +137,11 @@ index.html        Seite: Spielfeld, Knöpfe, Regeln
 config.json       Einstellungen
 css/style.css     Aussehen
 js/config.js      Standardeinstellungen, Laden der config.json, gemeinsamer Spielzustand
+js/skins.js       Skins & Kosmetiks, Saison-Standard, Vorschauen und Online-Sync-Helfer
 js/audio.js       Töne
 js/ui.js          Overlay, Punkteanzeige
 js/leaderboard.js Online-1v1-Bestenliste (Firestore, Popup, Endstand)
+js/tracking.js    Allgemeines Spiel-Tracking für alle Modi (Firestore, ohne Bestenliste)
 js/account.js     Optionales Konto (Anmelden, Registrieren, Avatar, Profil)
 js/game.js        Spielablauf und Physik: Ballwechsel, Punkte, Kleckse, Ball
 js/ai.js          Computergegner

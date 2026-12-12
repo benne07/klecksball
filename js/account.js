@@ -413,6 +413,14 @@ async function shouldReuseAnonymousUser(db,auth,cleanName,prevGuestName){
         if(matchesExistingGuestName(cleanName,d&&d.name))return true;
       }
     }catch(e){}
+    try{
+      const statsCol=typeof PLAYER_STATS_COLLECTION==='string'?PLAYER_STATS_COLLECTION:'player_stats';
+      const snap=await db.collection(statsCol).doc(auth.currentUser.uid).get();
+      if(snap.exists){
+        const d=snap.data();
+        if(matchesExistingGuestName(cleanName,d&&d.name))return true;
+      }
+    }catch(e){}
   }
   return false;
 }
@@ -698,7 +706,7 @@ function closeProfileModal(){
 
 function initAccountUI(){
   const bLogin=$('bLogin'),bReg=$('bRegister'),bAvatar=$('bAvatar');
-  const mProf=$('menuProfile'),mSet=$('menuSettings'),mLogin=$('menuLogin'),mReg=$('menuRegister'),mLogout=$('menuLogout');
+  const mProf=$('menuProfile'),mSkins=$('menuSkins'),mSet=$('menuSettings'),mLogin=$('menuLogin'),mReg=$('menuRegister'),mLogout=$('menuLogout');
   const authModal=$('authModal'),authForm=$('authForm'),authClose=$('authClose');
   const authName=$('authNameInput'),authPass=$('authPassInput'),authPass2=$('authPass2Input'),authMsg=$('authMsg'),eye=$('authPassToggle');
   const profModal=$('profileModal'),profClose=$('profClose'),profDone=$('profDone'),bLogout=$('bLogout'),profColors=$('profColors');
@@ -709,6 +717,7 @@ function initAccountUI(){
   if(bAvatar)bAvatar.addEventListener('click',e=>{e.currentTarget.blur();if(typeof initAudio==='function')initAudio();toggleAvatarMenu()});
 
   if(mProf)mProf.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openProfileModal()});
+  if(mSkins)mSkins.addEventListener('click',()=>{closeAvatarMenu();if(typeof initAudio==='function')initAudio();if(typeof openSettingsModal==='function')openSettingsModal('skins')});
   if(mSet)mSet.addEventListener('click',()=>{closeAvatarMenu();if(typeof initAudio==='function')initAudio();if(typeof openSettingsModal==='function')openSettingsModal()});
   if(mLogin)mLogin.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('login')});
   if(mReg)mReg.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('register')});
