@@ -52,8 +52,8 @@
     "maxSpectators": 5
   },
   "xp": {
-    "win": 100,
-    "loss": 40,
+    "win": 10,
+    "loss": 4,
     "levelBase": 100,
     "levelStep": 50
   },

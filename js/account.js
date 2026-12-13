@@ -790,8 +790,8 @@ async function awardMatchXp({modeType,winnerSide,matchId}={}){
   if(awardedXpMatchIds.has(dedupKey))return null;
   awardedXpMatchIds.add(dedupKey);
 
-  const rawWin=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.win)?CFG.xp.win:100;
-  const rawLoss=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.loss)?CFG.xp.loss:40;
+  const rawWin=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.win)?CFG.xp.win:10;
+  const rawLoss=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.loss)?CFG.xp.loss:4;
   const gain=Math.max(1,Math.min(200,Math.round(won?rawWin:rawLoss)));
 
   const beforeXp=sanitizeXp(accountUser.xp)||0;
