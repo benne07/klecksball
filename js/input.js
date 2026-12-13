@@ -374,7 +374,6 @@ $('kDone').addEventListener('click',()=>{
   closeSettingsModal();
 });
 settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)closeSettingsModal()});
-if($('bSkins'))$('bSkins').addEventListener('click',e=>{e.currentTarget.blur();initAudio();openSettingsModal('skins')});
 for(const b of document.querySelectorAll('[data-map-skin]'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setMapSkin==='function')setMapSkin(b.dataset.mapSkin,true);renderSettingsModal();setKeyMsg('');b.blur()});
 for(const b of document.querySelectorAll('[data-char-skin]'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setCharSkin==='function')setCharSkin(b.dataset.charSkin,true);renderSettingsModal();setKeyMsg('');b.blur()});
 for(const b of document.querySelectorAll('#charSkin2Seg button'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setCharSkin2==='function')setCharSkin2(b.dataset.charSkin2,true);renderSettingsModal();setKeyMsg('');b.blur()});

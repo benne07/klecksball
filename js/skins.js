@@ -15,49 +15,39 @@ const CHAR_SKIN_META={
   none:{label:'Ohne',sub:'Klassischer Klecks'}
 };
 
-const MAP_SKIN_KEY='klecks-map-skin';
-const CHAR_SKIN_KEY='klecks-char-skin';
-const CHAR_SKIN2_KEY='klecks-char-skin-2';
-const LEGACY_THEME_KEY='klecks-theme';
-
 function currentSeason(d=new Date()){
   return isChristmasDate(d)?SEASONS.weihnachten:SEASONS.standard;
 }
 const defaultSeasonMapSkin=()=>currentSeason().mapSkin;
 const defaultSeasonCharSkin=()=>currentSeason().charSkin;
 
-let mapSkinPref='auto',mapSkinSaved=false;
-let charSkinPref='auto',charSkinSaved=false;
-let charSkin2Pref='auto',charSkin2Saved=false;
+const canUseSkins=()=>typeof isAccountSignedIn==='function'&&isAccountSignedIn();
+const sanitizeMapSkinPref=v=>MAP_SKIN_PREFS.includes(v)?v:'';
+const sanitizeCharSkinPref=v=>CHAR_SKIN_PREFS.includes(v)?v:'';
+const defaultCfgMapSkin=()=>CFG&&CFG.skins&&MAP_SKIN_PREFS.includes(CFG.skins.map)?CFG.skins.map:'auto';
+const defaultCfgCharSkin=()=>CFG&&CFG.skins&&CHAR_SKIN_PREFS.includes(CFG.skins.character)?CFG.skins.character:'auto';
 
-(function loadSavedSkins(){
-  try{
-    const ms=localStorage.getItem(MAP_SKIN_KEY);
-    if(MAP_SKIN_PREFS.includes(ms)){mapSkinPref=ms;mapSkinSaved=true}
-    else{
-      const legacy=localStorage.getItem(LEGACY_THEME_KEY);
-      if(MAP_SKIN_PREFS.includes(legacy)){mapSkinPref=legacy;mapSkinSaved=true}
-    }
-    const cs=localStorage.getItem(CHAR_SKIN_KEY);
-    if(CHAR_SKIN_PREFS.includes(cs)){charSkinPref=cs;charSkinSaved=true}
-    const cs2=localStorage.getItem(CHAR_SKIN2_KEY);
-    if(CHAR_SKIN_PREFS.includes(cs2)){charSkin2Pref=cs2;charSkin2Saved=true}
-  }catch(e){}
-})();
+let mapSkinPref=defaultCfgMapSkin();
+let charSkinPref=defaultCfgCharSkin();
+let charSkin2Pref=defaultCfgCharSkin();
 
 function applySkinConfig(c){
+  if(canUseSkins())return;
   const s=c&&c.skins;
   if(!s)return;
-  if(!mapSkinSaved)mapSkinPref=MAP_SKIN_PREFS.includes(s.map)?s.map:'auto';
-  if(!charSkinSaved)charSkinPref=CHAR_SKIN_PREFS.includes(s.character)?s.character:'auto';
-  if(!charSkin2Saved)charSkin2Pref=CHAR_SKIN_PREFS.includes(s.character)?s.character:'auto';
+  mapSkinPref=MAP_SKIN_PREFS.includes(s.map)?s.map:'auto';
+  charSkinPref=CHAR_SKIN_PREFS.includes(s.character)?s.character:'auto';
+  charSkin2Pref=CHAR_SKIN_PREFS.includes(s.character)?s.character:'auto';
 }
 applySkinConfig(CFG);
 
 const sanitizeMapSkin=v=>MAP_SKINS.includes(v)?v:'';
 const sanitizeCharSkin=v=>CHAR_SKINS.includes(v)?v:'';
 
-const resolvedMapSkin=()=>mapSkinPref==='auto'?defaultSeasonMapSkin():mapSkinPref;
+function resolvedMapSkin(){
+  if(!canUseSkins())return defaultSeasonMapSkin();
+  return mapSkinPref==='auto'?defaultSeasonMapSkin():mapSkinPref;
+}
 function activeMapSkin(){
   if(mode==='online'&&typeof room!=='undefined'&&room&&typeof isHost==='function'&&!isHost()&&onlineMapSkin){
     return onlineMapSkin;
@@ -67,8 +57,14 @@ function activeMapSkin(){
 const isChristmasMap=()=>activeMapSkin()==='weihnachten';
 const isChristmas=()=>isChristmasMap();
 
-const resolvedCharSkin=()=>charSkinPref==='auto'?defaultSeasonCharSkin():charSkinPref;
-const resolvedCharSkin2=()=>charSkin2Pref==='auto'?defaultSeasonCharSkin():charSkin2Pref;
+function resolvedCharSkin(){
+  if(!canUseSkins())return defaultSeasonCharSkin();
+  return charSkinPref==='auto'?defaultSeasonCharSkin():charSkinPref;
+}
+function resolvedCharSkin2(){
+  if(!canUseSkins())return defaultSeasonCharSkin();
+  return charSkin2Pref==='auto'?defaultSeasonCharSkin():charSkin2Pref;
+}
 
 function blobCharSkin(b,idx){
   if(mode==='ki')return idx===0?resolvedCharSkin():defaultSeasonCharSkin();
@@ -104,43 +100,65 @@ function syncLocalSkinsOnline(mapChanged,charChanged){
 }
 
 function setMapSkin(id,save=true){
-  if(!MAP_SKIN_PREFS.includes(id))return;
+  if(!canUseSkins()||!MAP_SKIN_PREFS.includes(id))return;
   mapSkinPref=id;
-  if(save){mapSkinSaved=true;try{localStorage.setItem(MAP_SKIN_KEY,id)}catch(e){}}
   if(typeof applyThemeUI==='function')applyThemeUI();
   if(typeof state!=='undefined'&&state==='intro'&&typeof intro==='function')intro();
   syncLocalSkinsOnline(true,false);
+  if(save&&typeof saveSignedInAccountSkins==='function'){
+    saveSignedInAccountSkins({mapSkin:mapSkinPref,charSkin:charSkinPref,charSkin2:charSkin2Pref});
+  }
 }
 
 function setCharSkin(id,save=true){
-  if(!CHAR_SKIN_PREFS.includes(id))return;
+  if(!canUseSkins()||!CHAR_SKIN_PREFS.includes(id))return;
   charSkinPref=id;
-  if(save){charSkinSaved=true;try{localStorage.setItem(CHAR_SKIN_KEY,id)}catch(e){}}
   renderSkinsUI();
+  if(typeof renderAccountUI==='function')renderAccountUI();
+  if(typeof isProfileModalOpen==='function'&&isProfileModalOpen()&&typeof renderProfileModal==='function')renderProfileModal();
   syncLocalSkinsOnline(false,true);
+  if(save&&typeof saveSignedInAccountSkins==='function'){
+    saveSignedInAccountSkins({mapSkin:mapSkinPref,charSkin:charSkinPref,charSkin2:charSkin2Pref});
+  }
 }
 
 function setCharSkin2(id,save=true){
-  if(!CHAR_SKIN_PREFS.includes(id))return;
+  if(!canUseSkins()||!CHAR_SKIN_PREFS.includes(id))return;
   charSkin2Pref=id;
-  if(save){charSkin2Saved=true;try{localStorage.setItem(CHAR_SKIN2_KEY,id)}catch(e){}}
   renderSkinsUI();
+  if(save&&typeof saveSignedInAccountSkins==='function'){
+    saveSignedInAccountSkins({mapSkin:mapSkinPref,charSkin:charSkinPref,charSkin2:charSkin2Pref});
+  }
 }
 
-function resetSkinsToDefault(){
-  mapSkinSaved=false;charSkinSaved=false;charSkin2Saved=false;
-  try{
-    localStorage.removeItem(MAP_SKIN_KEY);
-    localStorage.removeItem(CHAR_SKIN_KEY);
-    localStorage.removeItem(CHAR_SKIN2_KEY);
-    localStorage.removeItem(LEGACY_THEME_KEY);
-  }catch(e){}
-  const defMap=CFG&&CFG.skins&&MAP_SKIN_PREFS.includes(CFG.skins.map)?CFG.skins.map:'auto';
-  const defChar=CFG&&CFG.skins&&CHAR_SKIN_PREFS.includes(CFG.skins.character)?CFG.skins.character:'auto';
-  mapSkinPref=defMap;charSkinPref=defChar;charSkin2Pref=defChar;
+function applyAccountSkins(skins){
+  mapSkinPref=sanitizeMapSkinPref(skins&&skins.mapSkin)||defaultCfgMapSkin();
+  charSkinPref=sanitizeCharSkinPref(skins&&skins.charSkin)||defaultCfgCharSkin();
+  charSkin2Pref=sanitizeCharSkinPref(skins&&skins.charSkin2)||defaultCfgCharSkin();
   if(typeof applyThemeUI==='function')applyThemeUI();
   if(typeof state!=='undefined'&&state==='intro'&&typeof intro==='function')intro();
   syncLocalSkinsOnline(true,true);
+}
+
+function clearAccountSkins(){
+  mapSkinPref=defaultCfgMapSkin();
+  charSkinPref=defaultCfgCharSkin();
+  charSkin2Pref=defaultCfgCharSkin();
+  if(typeof applyThemeUI==='function')applyThemeUI();
+  if(typeof state!=='undefined'&&state==='intro'&&typeof intro==='function')intro();
+  syncLocalSkinsOnline(true,true);
+}
+
+function resetSkinsToDefault(){
+  const defMap=defaultCfgMapSkin(),defChar=defaultCfgCharSkin();
+  mapSkinPref=defMap;charSkinPref=defChar;charSkin2Pref=defChar;
+  if(typeof applyThemeUI==='function')applyThemeUI();
+  if(typeof state!=='undefined'&&state==='intro'&&typeof intro==='function')intro();
+  if(typeof renderAccountUI==='function')renderAccountUI();
+  syncLocalSkinsOnline(true,true);
+  if(canUseSkins()&&typeof saveSignedInAccountSkins==='function'){
+    saveSignedInAccountSkins({mapSkin:mapSkinPref,charSkin:charSkinPref,charSkin2:charSkin2Pref});
+  }
 }
 
 /* SVG-Vorschauen für Skins und Kosmetiks */
@@ -243,20 +261,32 @@ function initSkinPreviews(){
 function renderSkinsUI(){
   initSkinPreviews();
   const season=currentSeason();
+  const unlocked=canUseSkins();
   const banner=$('seasonBanner');
   if(banner){
     const hint=season.hint?` (${season.hint})`:'';
     banner.textContent=`Aktuelle Saison: ${season.label}${hint} · Standard für „Saison-Standard“`;
   }
 
+  const lockBox=$('skinLockBox'),sections=$('skinSections');
+  if(lockBox)lockBox.hidden=unlocked;
+  if(sections)sections.classList.toggle('is-locked',!unlocked);
+
+  const curMapPref=unlocked?mapSkinPref:'auto';
+  const curCharPref=unlocked?charSkinPref:'auto';
+  const curChar2Pref=unlocked?charSkin2Pref:'auto';
+
   for(const b of document.querySelectorAll('[data-map-skin]')){
-    b.setAttribute('aria-pressed',b.dataset.mapSkin===mapSkinPref?'true':'false');
+    b.disabled=!unlocked;
+    b.setAttribute('aria-pressed',b.dataset.mapSkin===curMapPref?'true':'false');
   }
   for(const b of document.querySelectorAll('[data-char-skin]')){
-    b.setAttribute('aria-pressed',b.dataset.charSkin===charSkinPref?'true':'false');
+    b.disabled=!unlocked;
+    b.setAttribute('aria-pressed',b.dataset.charSkin===curCharPref?'true':'false');
   }
   for(const b of document.querySelectorAll('#charSkin2Seg button')){
-    b.setAttribute('aria-pressed',b.dataset.charSkin2===charSkin2Pref?'true':'false');
+    b.disabled=!unlocked;
+    b.setAttribute('aria-pressed',b.dataset.charSkin2===curChar2Pref?'true':'false');
   }
 
   const autoMapSub=document.querySelector('[data-map-skin="auto"] .skin-sub');
@@ -267,17 +297,20 @@ function renderSkinsUI(){
   const mapHint=$('mapSkinHint');
   if(mapHint){
     const cur=activeMapSkin();
-    mapHint.textContent=`Aktiv: ${MAP_SKIN_META[cur]?.label||cur}`;
+    const lbl=MAP_SKIN_META[cur]?.label||cur;
+    mapHint.textContent=unlocked?`Aktiv: ${lbl}`:`Saison-Standard: ${lbl}`;
   }
   const charHint=$('charSkinHint');
   if(charHint){
     const cur=resolvedCharSkin();
-    charHint.textContent=`Aktiv: ${CHAR_SKIN_META[cur]?.label||cur}`;
+    const lbl=CHAR_SKIN_META[cur]?.label||cur;
+    charHint.textContent=unlocked?`Aktiv: ${lbl}`:`Saison-Standard: ${lbl}`;
   }
   const char2Hint=$('charSkin2Hint');
   if(char2Hint){
     const cur=resolvedCharSkin2();
-    char2Hint.textContent=`Aktiv: ${CHAR_SKIN_META[cur]?.label||cur}`;
+    const lbl=CHAR_SKIN_META[cur]?.label||cur;
+    char2Hint.textContent=unlocked?`Aktiv: ${lbl}`:`Saison-Standard: ${lbl}`;
   }
 
   const inOnline=typeof mode!=='undefined'&&mode==='online'&&typeof room!=='undefined'&&!!room;
@@ -287,14 +320,24 @@ function renderSkinsUI(){
     mapNote.hidden=!inOnline;
     if(inOnline){
       const curLabel=MAP_SKIN_META[activeMapSkin()]?.label||activeMapSkin();
-      mapNote.textContent=host
-        ?`Du bist Host – deine Map-Auswahl gilt für alle im Raum (aktuell: ${curLabel}).`
-        :`Im Online-Raum legt der Host die Map fest (aktuell: ${curLabel}). Deine Auswahl gilt lokal und als Host.`;
+      if(host){
+        mapNote.textContent=unlocked
+          ?`Du bist Host – deine Map-Auswahl gilt für alle im Raum (aktuell: ${curLabel}).`
+          :`Du bist Host – im Gastmodus gilt der Saison-Standard (${curLabel}). Melde dich an, um die Map zu wechseln.`;
+      }else{
+        mapNote.textContent=unlocked
+          ?`Im Online-Raum legt der Host die Map fest (aktuell: ${curLabel}). Deine Auswahl gilt lokal und als Host.`
+          :`Im Online-Raum legt der Host die Map fest (aktuell: ${curLabel}).`;
+      }
     }
   }
   const charNote=$('charSkinOnlineNote');
   if(charNote){
     charNote.hidden=!inOnline;
-    if(inOnline)charNote.textContent='Dein Charakter-Skin ist für alle Spieler und Zuschauer sichtbar.';
+    if(inOnline){
+      charNote.textContent=unlocked
+        ?'Dein Charakter-Skin ist für alle Spieler und Zuschauer sichtbar.'
+        :'Im Gastmodus trägt dein Klecks den Saison-Standard. Melde dich an für eigene Kosmetiks.';
+    }
   }
 }

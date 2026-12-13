@@ -113,10 +113,7 @@
           <button type="button" id="f-2v2" data-f="2v2">2v2</button>
         </div>
       </div>
-      <div class="bar-act">
-        <button type="button" class="btn btn-skins" id="bSkins">Skins</button>
-        <button type="button" class="btn btn-lb" id="bBoard">🏆 Bestenliste</button>
-      </div>
+      <button type="button" class="btn btn-lb" id="bBoard">🏆 Bestenliste</button>
     </div>
     <p class="keys" id="keysA"><kbd>←</kbd> <kbd>→</kbd> oder <kbd>A</kbd> <kbd>D</kbd> laufen · <kbd>↑</kbd> <kbd>W</kbd> oder <kbd>Leertaste</kbd> springen · <kbd>P</kbd> Pause · 2× <kbd>←</kbd> oder <kbd>→</kbd> Dash · in der Luft nochmal springen: Doppelsprung</p>
     <p class="keys" id="keysB" hidden>Rot: <kbd>A</kbd> <kbd>D</kbd> laufen, <kbd>W</kbd> springen · Blau: <kbd>←</kbd> <kbd>→</kbd> laufen, <kbd>↑</kbd> springen · Richtung 2× tippen: Dash · in der Luft nochmal springen: Doppelsprung · <kbd>P</kbd> Pause</p>
@@ -166,7 +163,18 @@
     </div>
     <div class="settings-panel" id="settingsPanelSkins" data-settings-panel="skins" role="tabpanel" aria-labelledby="tabSkins" hidden>
       <p class="season-banner" id="seasonBanner"></p>
-      <section class="theme-box" aria-labelledby="mapSkinHead">
+      <div class="skin-lock-box" id="skinLockBox">
+        <div class="skin-lock-copy">
+          <strong>Nur mit Konto verfügbar</strong>
+          <p>Melde dich an oder registriere dich, um eigene Map-Skins und Charakter-Kosmetiks auszuwählen und für deinen Charakter zu speichern. Im Gastmodus gilt immer der aktuelle Saison-Standard.</p>
+        </div>
+        <div class="skin-lock-btns">
+          <button type="button" class="btn acct-btn" id="skinToLogin">Anmelden</button>
+          <button type="button" class="btn acct-btn acct-reg" id="skinToReg">Registrieren</button>
+        </div>
+      </div>
+      <div class="skin-sections" id="skinSections">
+        <section class="theme-box" aria-labelledby="mapSkinHead">
         <div class="theme-head">
           <h3 id="mapSkinHead">Map-Skin</h3>
           <span class="theme-hint" id="mapSkinHint"></span>
@@ -227,6 +235,7 @@
           <button type="button" data-char-skin2="none">Ohne</button>
         </div>
       </section>
+      </div>
     </div>
     <div class="settings-panel" id="settingsPanelControls" data-settings-panel="controls" role="tabpanel" aria-labelledby="tabControls" hidden>
       <h3 class="modal-sub">Tastenbelegung</h3>

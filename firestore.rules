@@ -24,11 +24,14 @@ rules_version = '2';
 //
 // Collection: users
 // Dokument-ID: {uid} (entspricht request.auth.uid eines per E-Mail/Passwort registrierten Nutzers)
-// Erlaubte Felder (exakt 5 Pflichtfelder, keine Zusatzfelder zulässig):
+// Erlaubte Felder (5 Pflichtfelder + 3 optionale Skin-Felder, keine Zusatzfelder zulässig):
 //   - username    : string    (Pflicht, unveränderlich, 1..16 Zeichen, getrimmt >= 1 Zeichen,
 //                              nicht 'ai' unabhängig von Groß-/Kleinschreibung)
 //   - usernameKey : string    (Pflicht, unveränderlich, exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
 //   - avatarColor : string    (Pflicht, einer von ['coral', 'orange', 'blue', 'cyan', 'sun', 'mint'])
+//   - mapSkin     : string    (Optional, einer von ['auto', 'strand', 'weihnachten'])
+//   - charSkin    : string    (Optional, einer von ['auto', 'none', 'santa'])
+//   - charSkin2   : string    (Optional, einer von ['auto', 'none', 'santa'])
 //   - createdAt   : timestamp (Pflicht, unveränderlich, bei Create == request.time)
 //   - updatedAt   : timestamp (Pflicht, muss bei Create und Update exakt request.time entsprechen)
 //
@@ -292,15 +295,28 @@ service cloud.firestore {
         'username',
         'usernameKey',
         'avatarColor',
+        'mapSkin',
+        'charSkin',
+        'charSkin2',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'username',
+        'usernameKey',
+        'avatarColor',
         'createdAt',
         'updatedAt'
       ];
 
       return hasOnlyAllowedFields(allowedFields) &&
-             hasRequiredFields(allowedFields) &&
+             hasRequiredFields(requiredFields) &&
              isValidAccountUsername(data.username) &&
              isValidUsernameKey(data.usernameKey) &&
              isValidAvatarColor(data.avatarColor) &&
+             (!('mapSkin' in data) || (data.mapSkin is string && data.mapSkin in ['auto', 'strand', 'weihnachten'])) &&
+             (!('charSkin' in data) || (data.charSkin is string && data.charSkin in ['auto', 'none', 'santa'])) &&
+             (!('charSkin2' in data) || (data.charSkin2 is string && data.charSkin2 in ['auto', 'none', 'santa'])) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp &&
              data.updatedAt == request.time;
@@ -312,11 +328,18 @@ service cloud.firestore {
              data.createdAt == request.time;
     }
 
-    // Validierung für Profil-Updates: nur avatarColor und updatedAt dürfen sich ändern;
-    // username, usernameKey und createdAt bleiben dauerhaft unveränderlich.
+    // Validierung für Profil-Updates: nur avatarColor, mapSkin, charSkin, charSkin2
+    // und updatedAt dürfen sich ändern; username, usernameKey und createdAt
+    // bleiben dauerhaft unveränderlich.
     function isValidUserProfileUpdate(newData, oldData) {
       return isValidUserProfile(newData) &&
-             newData.diff(oldData).affectedKeys().hasOnly(['avatarColor', 'updatedAt']) &&
+             newData.diff(oldData).affectedKeys().hasOnly([
+               'avatarColor',
+               'mapSkin',
+               'charSkin',
+               'charSkin2',
+               'updatedAt'
+             ]) &&
              newData.username == oldData.username &&
              newData.usernameKey == oldData.usernameKey &&
              newData.createdAt == oldData.createdAt;

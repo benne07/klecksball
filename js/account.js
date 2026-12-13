@@ -1,6 +1,7 @@
 /* Klecksball – Optionales Spielerkonto (Anmelden, Registrieren, Avatar) */
 
 const ACCT_HINT_KEY='klecks-acct-hint';
+const ACCT_SKINS_CACHE_KEY='klecks-acct-skins';
 const ACCT_EMAIL_DOMAIN='users.klecksball.app';
 const AVATAR_COLORS={
   coral:{label:'Koralle',c:'#ff6150',l:'#ffc0b2',d:'#c7362a'},
@@ -129,6 +130,13 @@ function renderKlecksAvatar(container,colorKey,size=38){
     svgEl('circle',{cx:27.2,cy:22.4,r:1.8,fill:'#0b2530'}),
     svgEl('path',{d:'M18.5 28.5 Q22 31.3 25.5 28.5',fill:'none',stroke:'#0b2530','stroke-width':1.8,'stroke-linecap':'round'})
   );
+  if(colorKey!=='guest'&&typeof canUseSkins==='function'&&canUseSkins()&&typeof resolvedCharSkin==='function'&&resolvedCharSkin()==='santa'){
+    svg.append(
+      svgEl('path',{d:'M14 13 Q20 3 13 4 Q24 5 30 13 Z',fill:'#e2272f',stroke:'#072530','stroke-width':1.1,'stroke-linejoin':'round'}),
+      svgEl('circle',{cx:13,cy:4,r:2.6,fill:'#ffffff',stroke:'#072530','stroke-width':.9}),
+      svgEl('rect',{x:13,y:11,width:18,height:3.6,rx:1.8,fill:'#ffffff',stroke:'#072530','stroke-width':.9})
+    );
+  }
   container.appendChild(svg);
 }
 
@@ -169,6 +177,39 @@ function saveAccountHint(user){
       username:user.username,
       avatarColor:validAvatarColor(user.avatarColor)||'coral'
     }));
+  }catch(e){}
+}
+
+function readAccountSkinCache(uid){
+  if(!uid)return null;
+  try{
+    const raw=localStorage.getItem(ACCT_SKINS_CACHE_KEY);
+    if(!raw)return null;
+    const all=JSON.parse(raw);
+    const d=all&&typeof all==='object'?all[uid]:null;
+    if(!d||typeof d!=='object')return null;
+    const mapSkin=typeof sanitizeMapSkinPref==='function'?(sanitizeMapSkinPref(d.mapSkin)||'auto'):'auto';
+    const charSkin=typeof sanitizeCharSkinPref==='function'?(sanitizeCharSkinPref(d.charSkin)||'auto'):'auto';
+    const charSkin2=typeof sanitizeCharSkinPref==='function'?(sanitizeCharSkinPref(d.charSkin2)||'auto'):'auto';
+    return{mapSkin,charSkin,charSkin2};
+  }catch(e){return null}
+}
+
+function writeAccountSkinCache(uid,skins){
+  if(!uid||!skins)return;
+  try{
+    let all={};
+    const raw=localStorage.getItem(ACCT_SKINS_CACHE_KEY);
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))all=parsed;
+    }
+    all[uid]={
+      mapSkin:(typeof sanitizeMapSkinPref==='function'&&sanitizeMapSkinPref(skins.mapSkin))||'auto',
+      charSkin:(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins.charSkin))||'auto',
+      charSkin2:(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins.charSkin2))||'auto'
+    };
+    localStorage.setItem(ACCT_SKINS_CACHE_KEY,JSON.stringify(all));
   }catch(e){}
 }
 
@@ -274,10 +315,16 @@ function applySignedInAccount(user,profile){
     ?profile.usernameKey
     :accountUsernameKey(cleanName);
   const avatarColor=validAvatarColor(profile&&profile.avatarColor)||defaultAvatarColor(key);
+  const cached=readAccountSkinCache(user.uid);
+  const mapSkin=(typeof sanitizeMapSkinPref==='function'&&(sanitizeMapSkinPref(profile&&profile.mapSkin)||sanitizeMapSkinPref(cached&&cached.mapSkin)))||'auto';
+  const charSkin=(typeof sanitizeCharSkinPref==='function'&&(sanitizeCharSkinPref(profile&&profile.charSkin)||sanitizeCharSkinPref(cached&&cached.charSkin)))||'auto';
+  const charSkin2=(typeof sanitizeCharSkinPref==='function'&&(sanitizeCharSkinPref(profile&&profile.charSkin2)||sanitizeCharSkinPref(cached&&cached.charSkin2)))||'auto';
 
-  accountUser={uid:user.uid,username:cleanName,usernameKey:key,avatarColor};
+  accountUser={uid:user.uid,username:cleanName,usernameKey:key,avatarColor,mapSkin,charSkin,charSkin2};
   reopenNameAfterAuth=false;
   saveAccountHint(accountUser);
+  writeAccountSkinCache(user.uid,{mapSkin,charSkin,charSkin2});
+  if(typeof applyAccountSkins==='function')applyAccountSkins({mapSkin,charSkin,charSkin2});
   if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState(user.uid);
   if(typeof setPlayerName==='function')setPlayerName(cleanName,{fromAccount:true});
   if(typeof closeNameModal==='function'&&$('nameModal')&&!$('nameModal').hidden)closeNameModal();
@@ -346,6 +393,7 @@ function bindAccountAuthListener(auth){
     }
     accountUser=null;
     clearAccountHint();
+    if(typeof clearAccountSkins==='function')clearAccountSkins();
     if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState(user?user.uid:'');
     renderAccountUI();
     syncSettingsNameAccountState();
@@ -365,6 +413,7 @@ async function initAccountAuth(){
     else{
       accountUser=null;
       clearAccountHint();
+      if(typeof clearAccountSkins==='function')clearAccountSkins();
       renderAccountUI();
       syncSettingsNameAccountState();
     }
@@ -519,11 +568,46 @@ async function logoutAccount(){
   }finally{
     accountUser=null;
     clearAccountHint();
+    if(typeof clearAccountSkins==='function')clearAccountSkins();
     if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState('');
     renderAccountUI();
     syncSettingsNameAccountState();
     setAccountBusy(false);
     closeProfileModal();
+  }
+}
+
+async function saveSignedInAccountSkins(skins){
+  if(!isAccountSignedIn())return;
+  const mapSkin=(typeof sanitizeMapSkinPref==='function'&&sanitizeMapSkinPref(skins&&skins.mapSkin))||'auto';
+  const charSkin=(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins&&skins.charSkin))||'auto';
+  const charSkin2=(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins&&skins.charSkin2))||'auto';
+  accountUser.mapSkin=mapSkin;
+  accountUser.charSkin=charSkin;
+  accountUser.charSkin2=charSkin2;
+  writeAccountSkinCache(accountUser.uid,{mapSkin,charSkin,charSkin2});
+  if(typeof isFirebaseConfigured!=='function'||!isFirebaseConfigured())return;
+  try{
+    const {db}=await ensureAppAndDb();
+    const ref=db.collection('users').doc(accountUser.uid);
+    const snap=await ref.get();
+    const now=firebase.firestore.FieldValue.serverTimestamp();
+    if(snap.exists){
+      await ref.update({mapSkin,charSkin,charSkin2,updatedAt:now});
+    }else{
+      await ref.set({
+        username:accountUser.username,
+        usernameKey:accountUser.usernameKey,
+        avatarColor:accountUser.avatarColor,
+        mapSkin,
+        charSkin,
+        charSkin2,
+        createdAt:now,
+        updatedAt:now
+      });
+    }
+  }catch(err){
+    console.warn('Konto: Skins konnten nicht in Firestore gespeichert werden.',err&&err.message?err.message:err);
   }
 }
 
@@ -711,6 +795,7 @@ function initAccountUI(){
   const authName=$('authNameInput'),authPass=$('authPassInput'),authPass2=$('authPass2Input'),authMsg=$('authMsg'),eye=$('authPassToggle');
   const profModal=$('profileModal'),profClose=$('profClose'),profDone=$('profDone'),bLogout=$('bLogout'),profColors=$('profColors');
   const nameToLogin=$('nameToLogin'),nameToReg=$('nameToReg');
+  const skinToLogin=$('skinToLogin'),skinToReg=$('skinToReg');
 
   if(bLogin)bLogin.addEventListener('click',e=>{e.currentTarget.blur();closeAvatarMenu();if(typeof initAudio==='function')initAudio();openAuthModal('login')});
   if(bReg)bReg.addEventListener('click',e=>{e.currentTarget.blur();closeAvatarMenu();if(typeof initAudio==='function')initAudio();openAuthModal('register')});
@@ -730,6 +815,8 @@ function initAccountUI(){
 
   if(nameToLogin)nameToLogin.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('login',{fromNameModal:true})});
   if(nameToReg)nameToReg.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();openAuthModal('register',{fromNameModal:true})});
+  if(skinToLogin)skinToLogin.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();if(typeof closeSettingsModal==='function')closeSettingsModal();openAuthModal('login')});
+  if(skinToReg)skinToReg.addEventListener('click',()=>{if(typeof initAudio==='function')initAudio();if(typeof closeSettingsModal==='function')closeSettingsModal();openAuthModal('register')});
 
   if(authClose)authClose.addEventListener('click',closeAuthModal);
   if(authModal)authModal.addEventListener('click',e=>{if(e.target===authModal)closeAuthModal()});
