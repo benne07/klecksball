@@ -24,14 +24,16 @@ rules_version = '2';
 //
 // Collection: users
 // Dokument-ID: {uid} (entspricht request.auth.uid eines per E-Mail/Passwort registrierten Nutzers)
-// Erlaubte Felder (5 Pflichtfelder + 5 optionale Felder [3 Skins + 2 Level-/XP-Felder], keine Zusatzfelder zulässig):
+// Erlaubte Felder (5 Pflichtfelder + 7 optionale Felder [5 Skins + 2 Level-/XP-Felder], keine Zusatzfelder zulässig):
 //   - username      : string    (Pflicht, unveränderlich, 1..16 Zeichen, getrimmt >= 1 Zeichen,
 //                                nicht 'ai' unabhängig von Groß-/Kleinschreibung)
 //   - usernameKey   : string    (Pflicht, unveränderlich, exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
 //   - avatarColor   : string    (Pflicht, einer von ['coral', 'orange', 'blue', 'cyan', 'sun', 'mint'])
-//   - mapSkin       : string    (Optional, einer von ['auto', 'strand', 'weihnachten'])
-//   - charSkin      : string    (Optional, einer von ['auto', 'none', 'santa'])
-//   - charSkin2     : string    (Optional, einer von ['auto', 'none', 'santa'])
+//   - mapSkin       : string    (Optional, einer von ['auto', 'strand', 'weihnachten', 'sonnenuntergang', 'nachtstrand'])
+//   - ballSkin      : string    (Optional, einer von ['auto', 'wasserball', 'lebkuchen', 'volleyball', 'fussball', 'melone', 'gold'])
+//   - charSkin      : string    (Optional, einer von ['auto', 'none', 'santa', 'shades', 'cap', 'pirate', 'crown'])
+//   - charSkin2     : string    (Optional, einer von ['auto', 'none', 'santa', 'shades', 'cap', 'pirate', 'crown'])
+//   - trailSkin     : string    (Optional, einer von ['none', 'bubbles', 'stars', 'rainbow'])
 //   - xp            : int       (Optional, 0..10000000; Gesamt-XP, abgeleitetes Level startet bei 1 für xp == 0;
 //                                bei Create nicht gesetzt oder 0, bei XP-Update +1..+200 je Match)
 //   - lastXpMatchId : string    (Optional, 1..64 Zeichen ^[a-zA-Z0-9_-]{1,64}$; bei Create nicht gesetzt,
@@ -308,8 +310,10 @@ service cloud.firestore {
         'usernameKey',
         'avatarColor',
         'mapSkin',
+        'ballSkin',
         'charSkin',
         'charSkin2',
+        'trailSkin',
         'xp',
         'lastXpMatchId',
         'createdAt',
@@ -328,9 +332,11 @@ service cloud.firestore {
              isValidAccountUsername(data.username) &&
              isValidUsernameKey(data.usernameKey) &&
              isValidAvatarColor(data.avatarColor) &&
-             (!('mapSkin' in data) || (data.mapSkin is string && data.mapSkin in ['auto', 'strand', 'weihnachten'])) &&
-             (!('charSkin' in data) || (data.charSkin is string && data.charSkin in ['auto', 'none', 'santa'])) &&
-             (!('charSkin2' in data) || (data.charSkin2 is string && data.charSkin2 in ['auto', 'none', 'santa'])) &&
+             (!('mapSkin' in data) || (data.mapSkin is string && data.mapSkin in ['auto', 'strand', 'weihnachten', 'sonnenuntergang', 'nachtstrand'])) &&
+             (!('ballSkin' in data) || (data.ballSkin is string && data.ballSkin in ['auto', 'wasserball', 'lebkuchen', 'volleyball', 'fussball', 'melone', 'gold'])) &&
+             (!('charSkin' in data) || (data.charSkin is string && data.charSkin in ['auto', 'none', 'santa', 'shades', 'cap', 'pirate', 'crown'])) &&
+             (!('charSkin2' in data) || (data.charSkin2 is string && data.charSkin2 in ['auto', 'none', 'santa', 'shades', 'cap', 'pirate', 'crown'])) &&
+             (!('trailSkin' in data) || (data.trailSkin is string && data.trailSkin in ['none', 'bubbles', 'stars', 'rainbow'])) &&
              (!('xp' in data) || (data.xp is int && data.xp >= 0 && data.xp <= 10000000)) &&
              (!('lastXpMatchId' in data) || isValidMatchId(data.lastXpMatchId)) &&
              data.createdAt is timestamp &&
@@ -346,13 +352,15 @@ service cloud.firestore {
              !('lastXpMatchId' in data);
     }
 
-    // Update-Pfad 1: Profil-Einstellungen (avatarColor, mapSkin, charSkin, charSkin2, updatedAt).
+    // Update-Pfad 1: Profil-Einstellungen (avatarColor, mapSkin, ballSkin, charSkin, charSkin2, trailSkin, updatedAt).
     function isValidUserProfileSettingsUpdate(newData, oldData) {
       return newData.diff(oldData).affectedKeys().hasOnly([
                'avatarColor',
                'mapSkin',
+               'ballSkin',
                'charSkin',
                'charSkin2',
+               'trailSkin',
                'updatedAt'
              ]);
     }

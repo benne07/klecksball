@@ -374,9 +374,21 @@ $('kDone').addEventListener('click',()=>{
   closeSettingsModal();
 });
 settingsModal.addEventListener('click',e=>{if(e.target===settingsModal)closeSettingsModal()});
-for(const b of document.querySelectorAll('[data-map-skin]'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setMapSkin==='function')setMapSkin(b.dataset.mapSkin,true);renderSettingsModal();setKeyMsg('');b.blur()});
-for(const b of document.querySelectorAll('[data-char-skin]'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setCharSkin==='function')setCharSkin(b.dataset.charSkin,true);renderSettingsModal();setKeyMsg('');b.blur()});
-for(const b of document.querySelectorAll('#charSkin2Seg button'))b.addEventListener('click',()=>{listenSlot=null;initAudio();if(typeof setCharSkin2==='function')setCharSkin2(b.dataset.charSkin2,true);renderSettingsModal();setKeyMsg('');b.blur()});
+const skinSectionsEl=$('skinSections');
+if(skinSectionsEl){
+  skinSectionsEl.addEventListener('click',e=>{
+    const b=e.target&&e.target.closest?e.target.closest('button'):null;
+    if(!b||b.disabled||!skinSectionsEl.contains(b))return;
+    listenSlot=null;initAudio();
+    if(b.dataset.mapSkin!==undefined&&typeof setMapSkin==='function')setMapSkin(b.dataset.mapSkin,true);
+    else if(b.dataset.ballSkin!==undefined&&typeof setBallSkin==='function')setBallSkin(b.dataset.ballSkin,true);
+    else if(b.dataset.charSkin!==undefined&&typeof setCharSkin==='function')setCharSkin(b.dataset.charSkin,true);
+    else if(b.dataset.trailSkin!==undefined&&typeof setTrailSkin==='function')setTrailSkin(b.dataset.trailSkin,true);
+    else if(b.dataset.charSkin2!==undefined&&typeof setCharSkin2==='function')setCharSkin2(b.dataset.charSkin2,true);
+    else return;
+    renderSettingsModal();setKeyMsg('');b.blur();
+  });
+}
 for(const b of document.querySelectorAll('#settingsModal [data-bind]'))b.addEventListener('click',()=>{listenSlot=listenSlot===b.dataset.bind?null:b.dataset.bind;setKeyMsg(listenSlot?'Drück eine Taste (Esc zum Abbrechen).':'');renderSettingsModal()});
 for(const b of document.querySelectorAll('#settingsModal [data-clear]'))b.addEventListener('click',()=>{const s=b.dataset.clear;setBind(s,'');if(listenSlot===s)listenSlot=null;saveBinds();renderSettingsModal();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning()||'Belegung entfernt.')});
 kDblTap.addEventListener('change',()=>{binds.doubleTapDash=kDblTap.checked;saveBinds();keysUI();if(state==='intro')intro();setKeyMsg(dashOffWarning())});

@@ -38,6 +38,9 @@ function fxStep(){
     if(p.k==='sand'){p.vy+=.25;if(p.y>G+6){p.y=G+6;p.vy=0;p.vx*=.6}}
     else if(p.k==='flame'){p.vx*=.95;p.vy=p.vy*.95-.05}
     else if(p.k==='slime'){p.vy+=.12;if(p.y>G+4){p.y=G+4;p.vy=0}}
+    else if(p.k==='bubble'){p.vy-=.03;p.vx*=.97}
+    else if(p.k==='star'){p.vx*=.95;p.vy*=.95;p.rot=(p.rot||0)+.1}
+    else if(p.k==='rainbow'){p.vx*=.94;p.vy*=.94}
     else{p.vx*=.98;p.r+=.25}
   }
   parts=parts.filter(p=>p.l<p.m);if(parts.length>400)parts.splice(0,parts.length-400);
@@ -45,10 +48,21 @@ function fxStep(){
   for(const r of rings)r.t++;rings=rings.filter(r=>r.t<r.m);
   for(const s of scorch)s.t++;scorch=scorch.filter(s=>s.t<s.m);
   shake=shake>.3?shake*.86:0;
-  for(const b of activeBlobs()){
+  const rbCols=['#ff595e','#ffca3a','#8ac926','#1982c4','#9b5de5'];
+  activeBlobs().forEach((b,idx)=>{
     const e=eff[b.side];
     if(e[2]>0&&t%5===0)parts.push({k:'slime',x:b.x+rr(-R*.8,R*.8),y:b.y+rr(-R*.7,R*.3),vx:0,vy:rr(.3,.9),l:0,m:rr(24,40),r:rr(3,5.5)});
     if(e[0]>0&&Math.abs(b.vx)>3&&t%2===0)parts.push({k:'air',x:b.x-Math.sign(b.vx)*R*.9,y:b.y+rr(-R*.7,R*.6),vx:-b.vx*.25,vy:0,l:0,m:14,r:rr(3,5)});
     if(e[3]>0&&t%3===0)parts.push({k:'flame',x:b.x+rr(-R*.5,R*.5),y:b.y-R*1.05+rr(-4,4),vx:rr(-.5,.5),vy:rr(-1.6,-.6),l:0,m:rr(12,20),r:rr(3,6)});
-  }
+    const tr=typeof blobTrailSkin==='function'?blobTrailSkin(b,idx):'none';
+    if(tr!=='none'&&(state==='play'||state==='dead')){
+      const moving=Math.hypot(b.vx,b.vy)>2.2||b.dash>0;
+      const step=b.dash>0?2:4;
+      if(moving&&t%step===0){
+        if(tr==='bubbles')parts.push({k:'bubble',x:b.x+rr(-R*.6,R*.6),y:b.y+rr(-R*.4,R*.5),vx:-b.vx*.15+rr(-.5,.5),vy:rr(-1.4,-.4),l:0,m:rr(22,34),r:rr(3.5,6.5)});
+        else if(tr==='stars')parts.push({k:'star',x:b.x+rr(-R*.6,R*.6),y:b.y+rr(-R*.5,R*.5),vx:-b.vx*.15+rr(-.6,.6),vy:rr(-.8,.3),rot:rr(0,6.28),l:0,m:rr(18,28),r:rr(4,7)});
+        else if(tr==='rainbow')parts.push({k:'rainbow',c:rbCols[(t+idx)%rbCols.length],x:b.x-Math.sign(b.vx||1)*R*.4+rr(-6,6),y:b.y+rr(-R*.4,R*.4),vx:-b.vx*.12+rr(-.4,.4),vy:rr(-.3,.3),l:0,m:rr(18,26),r:rr(4.5,7.5)});
+      }
+    }
+  });
 }

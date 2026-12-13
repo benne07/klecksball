@@ -3,12 +3,16 @@
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 /* Einstellungen: Standardwerte hier, config.json im Spielordner überschreibt sie beim Start (siehe README).
    Geschwindigkeiten in Pixel pro Bild (60 Bilder pro Sekunde), Zeiten in Sekunden, Größen in Pixel */
-const MAP_SKINS=['strand','weihnachten'];
-const MAP_SKIN_PREFS=['auto','strand','weihnachten'];
-const CHAR_SKINS=['none','santa'];
-const CHAR_SKIN_PREFS=['auto','none','santa'];
+const MAP_SKINS=['strand','weihnachten','sonnenuntergang','nachtstrand'];
+const MAP_SKIN_PREFS=['auto',...MAP_SKINS];
+const BALL_SKINS=['wasserball','lebkuchen','volleyball','fussball','melone','gold'];
+const BALL_SKIN_PREFS=['auto',...BALL_SKINS];
+const CHAR_SKINS=['none','santa','shades','cap','pirate','crown'];
+const CHAR_SKIN_PREFS=['auto',...CHAR_SKINS];
+const TRAIL_SKINS=['none','bubbles','stars','rainbow'];
+const TRAIL_SKIN_PREFS=[...TRAIL_SKINS];
 const CFG_DEFAULT={
-  skins:{map:'auto',character:'auto'},
+  skins:{map:'auto',ball:'auto',character:'auto',trail:'none'},
   ball:{radius:22,gravity:.22,hitSpeed:9.8,maxSpeed:12.5,dashFactor:1.4,dashMaxSpeed:15.5,fireFactor:1.8,fireMaxSpeed:19.5},
   player:{radius:34,runSpeed:6,gravity:.5,jumpSpeed:11.8,doubleJumpSpeed:10.5,dashSpeed:13,dashDuration:.23,dashCooldown:.75},
   net:{height:150},
@@ -41,7 +45,9 @@ function mergeCfg(def,user,path,warn){
     else if(v===undefined)out[k]=d;
     else if(typeof v!==typeof d||typeof v==='number'&&!(Number.isFinite(v)&&v>=0)){warn.push(p);out[k]=d}
     else if(p==='skins.map'&&!MAP_SKIN_PREFS.includes(v)){warn.push(p);out[k]=d}
+    else if(p==='skins.ball'&&!BALL_SKIN_PREFS.includes(v)){warn.push(p);out[k]=d}
     else if(p==='skins.character'&&!CHAR_SKIN_PREFS.includes(v)){warn.push(p);out[k]=d}
+    else if(p==='skins.trail'&&!TRAIL_SKIN_PREFS.includes(v)){warn.push(p);out[k]=d}
     else{const l=CFG_LIMITS[p];out[k]=l?Math.min(l[1],Math.max(l[0],v)):v;if(out[k]!==v)warn.push(`${p} (auf ${out[k]} begrenzt)`)}
   }
   for(const k in u)if(!(k in def)&&!k.startsWith('_'))warn.push(path+k+' (unbekannt)');
@@ -116,7 +122,7 @@ const sanitizeRemoteName=raw=>{const v=validatePlayerName(raw);return v.ok?v.nam
 const mk=(x,side,col=side?2:0)=>({x,y:G-R,vx:0,vy:0,side,col,sq:0,onG:true,dash:0,dashDir:side?-1:1,faceDir:side?-1:1,dashCd:0,pw:0,pwLvl:0,pwDir:side?-1:1,trail:[]});
 const newBall=(x,y,vx,vy,held,rot)=>({x,y,vx,vy,held,rot,power:0,trail:[],h:0,lt:-1});
 const $=id=>document.getElementById(id);
-let diff='normal',mode='ki',onlineFmt='1v1',playerName='',peerNames={r1:'',r2:'',b1:'',b2:''},peerSkins={r1:'',r2:'',b1:'',b2:''},onlineMapSkin='';
+let diff='normal',mode='ki',onlineFmt='1v1',playerName='',peerNames={r1:'',r2:'',b1:'',b2:''},peerSkins={r1:'',r2:'',b1:'',b2:''},peerTrails={r1:'',r2:'',b1:'',b2:''},onlineMapSkin='',onlineBallSkin='';
 try{
   const s=localStorage.getItem('klecks-diff');if(DIFF[s])diff=s;
   const m=localStorage.getItem('klecks-mode');if(m==='ki'||m==='local')mode=m;

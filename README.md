@@ -44,7 +44,7 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 
 Zum Spielen reicht weiterhin allein ein Spielername (Gastmodus). Wer sich für spätere Errungenschaften ein Konto anlegen möchte, findet oben rechts jederzeit **Anmelden** und **Registrieren** (mit einem eindeutigen Spielernamen – unabhängig von Groß-/Kleinschreibung und nicht `AI` – sowie einem Passwort mit mindestens 6 Zeichen). Registrierst du dich im selben Browser mit demselben Namen, den du schon als Gast genutzt hast, wird dein bestehender Gast-Benutzer samt Online-1v1-Bestenlisten-Stand direkt in das Konto übernommen. Ein Klick auf den Avatar oben rechts öffnet jederzeit das Menü für **Skins & Kosmetiks**, **Einstellungen**, **Anmelden** / **Registrieren** (im Gastmodus) bzw. **Mein Konto** (zum Wechseln der Avatar-Farbe) und **Abmelden** (wenn angemeldet). Eigene Map-Skins und Charakter-Kosmetiks sind nur mit Konto freigeschaltet und werden pro Konto gespeichert (`users/{uid}`), sodass bei jeder Anmeldung automatisch deine zuvor gewählten Skins und dein Charakter geladen werden.
 
-Für angemeldete Konten gibt es außerdem ein **Level- & XP-System**: Jedes Konto startet mit **Level 1** (`0 XP`). Nach jeder beendeten Partie im Modus **Zu zweit** oder als aktiver Spieler im **Online 1v1 / 2v2** erhältst du XP (mehr für einen Sieg, weniger für eine Niederlage; **Spiele gegen die KI** sowie das Zuschauen geben keine XP). Dein aktuelles Level steht direkt als Plakette am Avatar, und im geöffneten Avatar-Menü (sowie unter **Mein Konto**) siehst du deinen XP-Balken mit `aktueller XP / benötigter XP`.
+Für angemeldete Konten gibt es außerdem ein **Level- & XP-System** samt **Level-Belohnungen bis Level 10**: Jedes Konto startet mit **Level 1** (`0 XP`). Nach jeder beendeten Partie im Modus **Zu zweit** oder als aktiver Spieler im **Online 1v1 / 2v2** erhältst du XP (mehr für einen Sieg, weniger für eine Niederlage; **Spiele gegen die KI** sowie das Zuschauen geben keine XP). Dein aktuelles Level steht direkt als Plakette am Avatar, und im geöffneten Avatar-Menü (sowie unter **Mein Konto**) siehst du deinen XP-Balken mit `aktueller XP / benötigter XP`. Mit jedem Level-Aufstieg von **Level 2 bis Level 10** schaltest du neue Map-Skins (`Sonnenuntergang` auf Lvl 5, `Nachtstrand` auf Lvl 9), Ball-Skins (`Volleyball` auf Lvl 3, `Fußball` auf Lvl 6, `Wassermelone` auf Lvl 8, `Goldball` auf Lvl 10), Charakter-Kosmetiks (`Sonnenbrille` auf Lvl 2, `Basecap` auf Lvl 4, `Piratenhut` auf Lvl 7, `Krone` auf Lvl 10) und Klecks-Spuren (`Seifenblasen` auf Lvl 5, `Sternenstaub` auf Lvl 7, `Regenbogen` auf Lvl 9) frei. Im Fenster **Skins & Kosmetiks** sind alle Belohnungen vorab ausgegraut mit ihrem Freischalt-Level sichtbar.
 
 ## Online-1v1-Bestenliste & Spiel-Tracking (Firebase)
 
@@ -98,8 +98,10 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 
 | Eintrag | Bedeutung | Standard |
 |---|---|---|
-| `skins.map` | Map-Skin: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachten, sonst Strand), `weihnachten` oder `strand` | `auto` |
-| `skins.character` | Charakter-Kosmetik: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachtsmütze, sonst ohne), `santa` oder `none` | `auto` |
+| `skins.map` | Map-Skin: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachten, sonst Strand), `strand`, `weihnachten`, `sonnenuntergang` oder `nachtstrand` | `auto` |
+| `skins.ball` | Ball-Skin: `auto` (passend zur Map), `wasserball`, `lebkuchen`, `volleyball`, `fussball`, `melone` oder `gold` | `auto` |
+| `skins.character` | Charakter-Kosmetik: `auto` (aktueller Saison-Skin, bis 27.12. Weihnachtsmütze, sonst ohne), `none`, `santa`, `shades`, `cap`, `pirate` oder `crown` | `auto` |
+| `skins.trail` | Klecks-Spur: `none` (Standard), `bubbles`, `stars` oder `rainbow` | `none` |
 | `ball.radius` | Größe des Balls | 22 |
 | `ball.gravity` | wie schnell der Ball fällt | 0.22 |
 | `ball.hitSpeed` | Tempo nach einem normalen Schlag | 9.8 |

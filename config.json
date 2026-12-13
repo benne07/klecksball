@@ -1,7 +1,9 @@
 {
   "skins": {
     "map": "auto",
-    "character": "auto"
+    "ball": "auto",
+    "character": "auto",
+    "trail": "none"
   },
   "ball": {
     "radius": 22,

@@ -205,7 +205,7 @@ function openHostRoom(roomCode,initFmt='1v1'){
           const occArr=slots.map(s=>slotPeer[s]?1:0);
           let wc=hostSlot==='watch'?1:0;
           for(const [,e]of clients)if(e.conn.open&&e.slot==='watch')wc++;
-          const names={r1:'',r2:'',b1:'',b2:''},skins={r1:'',r2:'',b1:'',b2:''};
+          const names={r1:'',r2:'',b1:'',b2:''},skins={r1:'',r2:'',b1:'',b2:''},trails={r1:'',r2:'',b1:'',b2:''};
           for(const s of slots){
             const pid=slotPeer[s];
             if(pid&&pid!==peer.id){
@@ -213,11 +213,12 @@ function openHostRoom(roomCode,initFmt='1v1'){
               if(e){
                 if(e.name)names[s]=e.name;
                 if(e.skin)skins[s]=e.skin;
+                if(e.trail)trails[s]=e.trail;
               }
             }
           }
           const ev=lastSlotEvent;lastSlotEvent='';
-          return{hostSlot,occ:occArr,watchCount:wc,names,skins,event:ev};
+          return{hostSlot,occ:occArr,watchCount:wc,names,skins,trails,event:ev};
         },
         rotateTeams(){
           if(curFmt!=='2v2'||!canSwap())return;
@@ -278,7 +279,7 @@ function openHostRoom(roomCode,initFmt='1v1'){
 
     peer.on('connection',conn=>{
       if(closed){try{conn.close()}catch(e){}return}
-      const entry={conn,fastDc:null,presence:null,slot:'watch',name:'',skin:'',voluntaryWatch:false,lastSeen:performance.now(),recvAt:0,lastQ:0,hit:null,hitRecvAt:0};
+      const entry={conn,fastDc:null,presence:null,slot:'watch',name:'',skin:'',trail:'',voluntaryWatch:false,lastSeen:performance.now(),recvAt:0,lastQ:0,hit:null,hitRecvAt:0};
       const handleData=(d,fromFast)=>{
         if(closed||!d||typeof d!=='object')return;
         netLogRx(!!fromFast);
@@ -289,6 +290,9 @@ function openHostRoom(roomCode,initFmt='1v1'){
         const rawSk=typeof d.sk==='string'?d.sk:(d.p&&typeof d.p.sk==='string'?d.p.sk:'');
         const sk=sanitizeCharSkin(rawSk);
         if(sk)entry.skin=sk;
+        const rawTr=typeof d.tr==='string'?d.tr:(d.p&&typeof d.p.tr==='string'?d.p.tr:'');
+        const tr=sanitizeTrailSkin(rawTr);
+        if(tr)entry.trail=tr;
         if(d.spec){
           if(entry.slot!=='watch'){
             if(!hasWatchSpace()){try{conn.send({slot:entry.slot,fmt:curFmt})}catch(e){}return}
@@ -426,10 +430,10 @@ function openGuestRoom(roomCode){
         get fullReason(){return fullReason},
         get fullMaxWatch(){return fullMaxWatch},
         requestSwap(){if(conn&&conn.open)try{conn.send({swap:1})}catch(e){}},
-        requestSpectate(nm,sk){if(conn&&conn.open)try{conn.send({spec:1,nm,sk})}catch(e){}},
-        requestJoin(pref,nm,sk){if(conn&&conn.open)try{conn.send({join:pref||'',nm,sk})}catch(e){}},
-        sendName(nm){if(conn&&conn.open)try{conn.send({hb:1,nm,sk:resolvedCharSkin()})}catch(e){}},
-        sendSkin(sk){if(conn&&conn.open)try{conn.send({hb:1,nm:playerName,sk})}catch(e){}},
+        requestSpectate(nm,sk,tr){if(conn&&conn.open)try{conn.send({spec:1,nm,sk,tr})}catch(e){}},
+        requestJoin(pref,nm,sk,tr){if(conn&&conn.open)try{conn.send({join:pref||'',nm,sk,tr})}catch(e){}},
+        sendName(nm){if(conn&&conn.open)try{conn.send({hb:1,nm,sk:resolvedCharSkin(),tr:resolvedTrailSkin()})}catch(e){}},
+        sendSkin(sk,tr){if(conn&&conn.open)try{conn.send({hb:1,nm:playerName,sk,tr})}catch(e){}},
         peers(){
           const list=[{peer:peer.id,sameTab:true,presence:myPresence,recvAt:0}];
           for(const [pid,p]of remote)list.push({peer:pid,sameTab:false,presence:p,recvAt:remoteRecv.get(pid)||0});
@@ -514,7 +518,7 @@ function openGuestRoom(roomCode){
         lastHostSeen=performance.now();
         fastDc=attachFastChannel(c,handleData);
         if(myPresence)try{c.send({p:myPresence})}catch(e){}
-        else try{c.send({hb:1,nm:playerName,sk:resolvedCharSkin()})}catch(e){}
+        else try{c.send({hb:1,nm:playerName,sk:resolvedCharSkin(),tr:resolvedTrailSkin()})}catch(e){}
       });
       c.on('data',d=>handleData(d,false));
       c.on('close',()=>dropHost(c));
@@ -527,7 +531,7 @@ function openGuestRoom(roomCode){
       const now=performance.now();
       if(conn&&conn.open){
         if(lastHostSeen&&now-lastHostSeen>8000){const old=conn;try{old.close()}catch(e){}dropHost(old);return}
-        if(now-lastSentAt>1000){lastSentAt=now;try{conn.send({hb:1,nm:playerName,sk:resolvedCharSkin()})}catch(e){}}
+        if(now-lastSentAt>1000){lastSentAt=now;try{conn.send({hb:1,nm:playerName,sk:resolvedCharSkin(),tr:resolvedTrailSkin()})}catch(e){}}
       }else if(conn){
         if(now-connStart>8000){const old=conn;try{old.close()}catch(e){}dropHost(old)}
       }else if(!reconnT)scheduleReconnect();
@@ -625,10 +629,11 @@ function netUI(){
 }
 function resetPeerNames(){peerNames={r1:'',r2:'',b1:'',b2:''}}
 function resetPeerSkins(){peerSkins={r1:'',r2:'',b1:'',b2:''}}
+function resetPeerTrails(){peerTrails={r1:'',r2:'',b1:'',b2:''}}
 function resetNet(){
   ballOwner=0;ballK=0;lastH=-1;rally=0;seenRally=-1;seenReactId=0;reported=-1;prLast=null;hostPrSeen={};lastQ={};lastFxBy={};lastPeerBySlot={};pkLast=null;hostPkSeen={};
   predLockUntil=0;predHitH=-1;ballOff.x=ballOff.y=0;fxLog=[];sendNow=false;rttEst=0;rttBy={};lastRemTs={};lastRemRecv={};msg.t=0;clearReact();matchId='';matchSeq=0;lastRawNms=['','','',''];
-  hitLast=null;hostHitSeen={};groundGrace=0;groundPend=null;hostClockOff=null;lastPingUi=-1;lastPingUiAt=0;watchCount=0;roomMaxWatch=maxSpectators();pauseReason='';resumeSync=0;onlineMapSkin='';resetPeerNames();resetPeerSkins();
+  hitLast=null;hostHitSeen={};groundGrace=0;groundPend=null;hostClockOff=null;lastPingUi=-1;lastPingUiAt=0;watchCount=0;roomMaxWatch=maxSpectators();pauseReason='';resumeSync=0;onlineMapSkin='';onlineBallSkin='';resetPeerNames();resetPeerSkins();resetPeerTrails();
 }
 const nextOnlineMatchId=()=>`${code||'lokal'}-${++matchSeq}-${newCode().slice(0,4)}`;
 function syncFmt(f){
@@ -719,7 +724,7 @@ function decideRole(){
     role=VALID_SLOTS.has(room.slot)?room.slot:(is2v2()?'b1':(g?'watch':'b1'));
     resetNet();syncCourt();
     P=mk(175,0,0);A=mk(625,1,2);resetBlobs4();ball=newBall(serveX(0),serveY(),0,0,true,0);
-    room.presence({host:0,role,fmt:onlineFmt,nm:playerName,sk:resolvedCharSkin(),q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
+    room.presence({host:0,role,fmt:onlineFmt,nm:playerName,sk:resolvedCharSkin(),tr:resolvedTrailSkin(),q:++seq,me:null,bl:null,g:null,pr:null,fx:[]}).catch(()=>{});
     state='wait';hostSeen=true;guestOverlay();
   }
   netUI();
@@ -750,7 +755,7 @@ function hostSwitchFmt(f){
 function hostRotateTeams(){
   if(mode!=='online'||!isHost()||!room||!canSwap())return;
   room.rotateTeams();
-  lastQ={};lastFxBy={};lastPeerBySlot={};rttBy={};hostHitSeen={};resetPeerNames();resetPeerSkins();
+  lastQ={};lastFxBy={};lastPeerBySlot={};rttBy={};hostHitSeen={};resetPeerNames();resetPeerSkins();resetPeerTrails();
   resetBlobs4();
   syncHostSlots();
   room.presence(payload(),true).catch(()=>{});
@@ -772,7 +777,7 @@ function enterSpectator(){
   if(isHost()){
     if(room.setHostSpectate()){role='watch';onHostSlotChange(true)}
   }else if(typeof room.requestSpectate==='function'){
-    room.requestSpectate(playerName,resolvedCharSkin());
+    room.requestSpectate(playerName,resolvedCharSkin(),resolvedTrailSkin());
   }
 }
 function joinOnlineSlot(preferred=''){
@@ -781,7 +786,7 @@ function joinOnlineSlot(preferred=''){
     const ns=room.hostJoinSlot(preferred);
     if(ns){role=ns;onHostSlotChange(false)}
   }else if(typeof room.requestJoin==='function'){
-    room.requestJoin(preferred,playerName,resolvedCharSkin());
+    room.requestJoin(preferred,playerName,resolvedCharSkin(),resolvedTrailSkin());
   }
 }
 function onHostSlotChange(toWatch){
@@ -813,6 +818,7 @@ function syncHostSlots(){
       delete lastQ[s];delete lastFxBy[s];delete rttBy[s];delete hostHitSeen[s];delete hostPrSeen[s];delete hostPkSeen[s];
       if(peerNames[s]!==''){peerNames[s]='';nmChanged=true}
       if(peerSkins[s]!==''){peerSkins[s]='';skChanged=true}
+      if(peerTrails[s]!==''){peerTrails[s]='';skChanged=true}
       if(is2v2()){ai4[i].t=0;ai4[i].serveT=45}
     }
     if(!occ[i]&&nextOcc[i]){
@@ -829,6 +835,10 @@ function syncHostSlots(){
     if(nextOcc[i]&&s!==role&&info.skins&&info.skins[s]){
       const sk=sanitizeCharSkin(info.skins[s]);
       if(sk&&peerSkins[s]!==sk){peerSkins[s]=sk;skChanged=true}
+    }
+    if(nextOcc[i]&&s!==role&&info.trails&&info.trails[s]){
+      const tr=sanitizeTrailSkin(info.trails[s]);
+      if(tr&&peerTrails[s]!==tr){peerTrails[s]=tr;skChanged=true}
     }
   }
   occ=nextOcc;
@@ -867,7 +877,7 @@ function onClientSlotChange(newSlot){
   if(state==='wait'){P=mk(175,0,0);A=mk(625,1,2);resetBlobs4()}
   else if(is2v2()&&myBlobIdx()>=0){cool[myBlobIdx()]=0}
   else if(!is2v2()&&mySide()>=0){cool[mySide()]=0}
-  if(role==='watch')room.presence({host:0,role:'watch',fmt:onlineFmt,nm:playerName,sk:resolvedCharSkin(),q:++seq,me:null,bl:null,g:null,pr:null,fx:[]},true).catch(()=>{});
+  if(role==='watch')room.presence({host:0,role:'watch',fmt:onlineFmt,nm:playerName,sk:resolvedCharSkin(),tr:resolvedTrailSkin(),q:++seq,me:null,bl:null,g:null,pr:null,fx:[]},true).catch(()=>{});
   else room.presence(payload(),true).catch(()=>{});
   guestOverlay();netUI();
 }
@@ -992,7 +1002,7 @@ function applyRemoteBlob(b,g,arr,frames){
   else if(arr.length>=11)b.onG=!!at(arr,10);
 }
 function payload(){
-  const s=mySide(),host=isHost(),p={host:host?1:0,role,fmt:onlineFmt,nm:playerName,sk:resolvedCharSkin(),q:++seq,fx:fxLog},tn=performance.now();
+  const s=mySide(),host=isHost(),p={host:host?1:0,role,fmt:onlineFmt,nm:playerName,sk:resolvedCharSkin(),tr:resolvedTrailSkin(),q:++seq,fx:fxLog},tn=performance.now();
   p.ts=Math.round(tn);
   if(is2v2()){
     if(host){
@@ -1001,7 +1011,7 @@ function payload(){
       p.em=em;
       p.bs=B4.map(blobPack);
       p.bl={o:0,k:ballK,h:ball.h||0,x:r1(ball.x),y:r1(ball.y),vx:r1(ball.vx),vy:r1(ball.vy),hd:ball.held?1:0,r:r1(ball.rot),p:ball.power,tc0:touches[0],tc1:touches[1],lt:ball.lt,sc:(sideCool[0]>0?1:0)|(sideCool[1]>0?2:0)};
-      p.g={fmt:'2v2',occ:[occ[0],occ[1],occ[2],occ[3]],nms:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?playerName:peerNames[sl]):''),ms:resolvedMapSkin(),cs:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?resolvedCharSkin():(peerSkins[sl]||defaultSeasonCharSkin())):defaultSeasonCharSkin()),wc:watchCount,mw:maxSpectators(),rs:pauseReason,mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+      p.g={fmt:'2v2',occ:[occ[0],occ[1],occ[2],occ[3]],nms:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?playerName:peerNames[sl]):''),ms:resolvedMapSkin(),bs:resolvedBallSkin(),cs:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?resolvedCharSkin():(peerSkins[sl]||defaultSeasonCharSkin())):defaultSeasonCharSkin()),ct:SLOTS_2V2.map((sl,i)=>occ[i]?(i===mi?resolvedTrailSkin():(peerTrails[sl]||'none')):'none'),wc:watchCount,mw:maxSpectators(),rs:pauseReason,mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
     }else{
       if(lastRemTs.host!=null){p.et=lastRemTs.host;p.eh=Math.round(tn-lastRemRecv.host)}
       const mb=myBlob();if(mb)p.me=blobPack(mb);
@@ -1013,7 +1023,7 @@ function payload(){
     const mi=myBlobIdx(),em={};
     for(const who of SLOTS_1V1)if(who!==role&&lastRemTs[who]!=null)em[who]={et:lastRemTs[who],eh:Math.round(tn-lastRemRecv[who])};
     p.em=em;
-    p.g={fmt:'1v1',occ:[occ[0],occ[1]],nms:SLOTS_1V1.map((sl,i)=>occ[i]?(i===mi?playerName:peerNames[sl]):''),ms:resolvedMapSkin(),cs:SLOTS_1V1.map((sl,i)=>occ[i]?(i===mi?resolvedCharSkin():(peerSkins[sl]||defaultSeasonCharSkin())):defaultSeasonCharSkin()),wc:watchCount,mw:maxSpectators(),rs:pauseReason,mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
+    p.g={fmt:'1v1',occ:[occ[0],occ[1]],nms:SLOTS_1V1.map((sl,i)=>occ[i]?(i===mi?playerName:peerNames[sl]):''),ms:resolvedMapSkin(),bs:resolvedBallSkin(),cs:SLOTS_1V1.map((sl,i)=>occ[i]?(i===mi?resolvedCharSkin():(peerSkins[sl]||defaultSeasonCharSkin())):defaultSeasonCharSkin()),ct:SLOTS_1V1.map((sl,i)=>occ[i]?(i===mi?resolvedTrailSkin():(peerTrails[sl]||'none')):'none'),wc:watchCount,mw:maxSpectators(),rs:pauseReason,mid:matchId,st:state,sc:score,sv:server,ry:rally,m:[msg.w,msg.b,msg.t],rx:react.t>0?[react.id,react.w,react.t]:null,pu:pups.map(q=>[q.id,PUK.indexOf(q.k),r1(q.x),r1(q.y),q.a]),ef:eff};
   }else if(lastRemTs.host!=null){
     p.et=lastRemTs.host;p.eh=Math.round(tn-lastRemRecv.host);
   }
@@ -1152,11 +1162,20 @@ function applyGame(g){
   }
   const ms=sanitizeMapSkin(g.ms);
   if(ms&&ms!==onlineMapSkin){onlineMapSkin=ms;if(typeof applyThemeUI==='function')applyThemeUI()}
+  const bs=sanitizeBallSkin(g.bs);
+  if(bs&&bs!==onlineBallSkin){onlineBallSkin=bs;if(typeof renderSkinsUI==='function')renderSkinsUI()}
   if(Array.isArray(g.cs)&&(g.cs.length===4||g.cs.length===2)){
     const keys=g.cs.length===4?SLOTS_2V2:SLOTS_1V1;
     for(let i=0;i<keys.length;i++){
       const s=keys[i],sk=occ[i]?sanitizeCharSkin(g.cs[i]):'';
       if(peerSkins[s]!==sk)peerSkins[s]=sk;
+    }
+  }
+  if(Array.isArray(g.ct)&&(g.ct.length===4||g.ct.length===2)){
+    const keys=g.ct.length===4?SLOTS_2V2:SLOTS_1V1;
+    for(let i=0;i<keys.length;i++){
+      const s=keys[i],tr=occ[i]?sanitizeTrailSkin(g.ct[i]):'';
+      if(peerTrails[s]!==tr)peerTrails[s]=tr;
     }
   }
   const sc=[at(g.sc,0),at(g.sc,1)];
@@ -1254,6 +1273,13 @@ function onRemote(p,who,recvAt,peerId){
     const s=p.role,sk=sanitizeCharSkin(p.sk);
     if(sk&&s!==role&&peerSkins[s]!==sk){
       peerSkins[s]=sk;
+      if(isHost())sendNow=true;
+    }
+  }
+  if(typeof p.tr==='string'&&SLOTS_2V2.includes(p.role)){
+    const s=p.role,tr=sanitizeTrailSkin(p.tr);
+    if(tr&&s!==role&&peerTrails[s]!==tr){
+      peerTrails[s]=tr;
       if(isHost())sendNow=true;
     }
   }
@@ -1363,7 +1389,7 @@ function netTick(ts){
     const has=!!hostPeer;
     if(has!==hostSeen){
       hostSeen=has;
-      if(!has){lastQ={};lastFxBy={};lastPeerBySlot={};reported=-1;resetPeerNames();resetPeerSkins()}
+      if(!has){lastQ={};lastFxBy={};lastPeerBySlot={};reported=-1;resetPeerNames();resetPeerSkins();resetPeerTrails()}
       guestOverlay();netUI();
     }
     if(VALID_SLOTS.has(room.slot)&&room.slot!==role)onClientSlotChange(room.slot);
