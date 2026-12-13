@@ -132,12 +132,8 @@ function renderKlecksAvatar(container,colorKey,size=38){
     svgEl('circle',{cx:27.2,cy:22.4,r:1.8,fill:'#0b2530'}),
     svgEl('path',{d:'M18.5 28.5 Q22 31.3 25.5 28.5',fill:'none',stroke:'#0b2530','stroke-width':1.8,'stroke-linecap':'round'})
   );
-  if(colorKey!=='guest'&&typeof canUseSkins==='function'&&canUseSkins()&&typeof resolvedCharSkin==='function'&&resolvedCharSkin()==='santa'){
-    svg.append(
-      svgEl('path',{d:'M14 13 Q20 3 13 4 Q24 5 30 13 Z',fill:'#e2272f',stroke:'#072530','stroke-width':1.1,'stroke-linejoin':'round'}),
-      svgEl('circle',{cx:13,cy:4,r:2.6,fill:'#ffffff',stroke:'#072530','stroke-width':.9}),
-      svgEl('rect',{x:13,y:11,width:18,height:3.6,rx:1.8,fill:'#ffffff',stroke:'#072530','stroke-width':.9})
-    );
+  if(colorKey!=='guest'&&typeof canUseSkins==='function'&&canUseSkins()&&typeof resolvedCharSkin==='function'&&typeof appendAvatarCharCosmeticSvg==='function'){
+    appendAvatarCharCosmeticSvg(svg,resolvedCharSkin());
   }
   container.appendChild(svg);
 }
@@ -246,9 +242,11 @@ function readAccountSkinCache(uid){
     const d=all&&typeof all==='object'?all[uid]:null;
     if(!d||typeof d!=='object')return null;
     const mapSkin=typeof sanitizeMapSkinPref==='function'?(sanitizeMapSkinPref(d.mapSkin)||'auto'):'auto';
+    const ballSkin=typeof sanitizeBallSkinPref==='function'?(sanitizeBallSkinPref(d.ballSkin)||'auto'):'auto';
     const charSkin=typeof sanitizeCharSkinPref==='function'?(sanitizeCharSkinPref(d.charSkin)||'auto'):'auto';
     const charSkin2=typeof sanitizeCharSkinPref==='function'?(sanitizeCharSkinPref(d.charSkin2)||'auto'):'auto';
-    return{mapSkin,charSkin,charSkin2};
+    const trailSkin=typeof sanitizeTrailSkinPref==='function'?(sanitizeTrailSkinPref(d.trailSkin)||'none'):'none';
+    return{mapSkin,ballSkin,charSkin,charSkin2,trailSkin};
   }catch(e){return null}
 }
 
@@ -263,8 +261,10 @@ function writeAccountSkinCache(uid,skins){
     }
     all[uid]={
       mapSkin:(typeof sanitizeMapSkinPref==='function'&&sanitizeMapSkinPref(skins.mapSkin))||'auto',
+      ballSkin:(typeof sanitizeBallSkinPref==='function'&&sanitizeBallSkinPref(skins.ballSkin))||'auto',
       charSkin:(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins.charSkin))||'auto',
-      charSkin2:(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins.charSkin2))||'auto'
+      charSkin2:(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins.charSkin2))||'auto',
+      trailSkin:(typeof sanitizeTrailSkinPref==='function'&&sanitizeTrailSkinPref(skins.trailSkin))||'none'
     };
     localStorage.setItem(ACCT_SKINS_CACHE_KEY,JSON.stringify(all));
   }catch(e){}
@@ -380,19 +380,30 @@ function renderAccountUI(){
 }
 
 function renderOverlayXp(){
-  const box=$('ovXp'),gainEl=$('ovXpGain'),subEl=$('ovXpSub');
+  const box=$('ovXp'),gainEl=$('ovXpGain'),subEl=$('ovXpSub'),unlockEl=$('ovXpUnlock');
   if(!box||!gainEl||!subEl)return;
   const ov=$('ov');
   const canShow=Boolean(lastOverlayXp&&isAccountSignedIn()&&typeof state!=='undefined'&&state==='over'&&ov&&!ov.hidden);
   if(!canShow){
     box.hidden=true;
     box.classList.remove('is-lvlup');
+    if(unlockEl){unlockEl.hidden=true;unlockEl.textContent=''}
     return;
   }
   gainEl.textContent=`+${lastOverlayXp.gained} XP`;
   subEl.textContent=lastOverlayXp.leveledUp
     ?`Level ${lastOverlayXp.level} erreicht! · ${lastOverlayXp.currentXp} / ${lastOverlayXp.neededXp} XP`
     :`Level ${lastOverlayXp.level} · ${lastOverlayXp.currentXp} / ${lastOverlayXp.neededXp} XP`;
+  if(unlockEl){
+    const labels=Array.isArray(lastOverlayXp.unlockedLabels)?lastOverlayXp.unlockedLabels:[];
+    if(lastOverlayXp.leveledUp&&labels.length){
+      unlockEl.textContent=`Neu freigeschaltet: ${labels.join(', ')}`;
+      unlockEl.hidden=false;
+    }else{
+      unlockEl.hidden=true;
+      unlockEl.textContent='';
+    }
+  }
   box.classList.toggle('is-lvlup',Boolean(lastOverlayXp.leveledUp));
   box.hidden=false;
 }
@@ -402,11 +413,12 @@ function showMatchXpInOverlay(){
 }
 
 function hideMatchXpInOverlay(){
-  const box=$('ovXp');
+  const box=$('ovXp'),unlockEl=$('ovXpUnlock');
   if(box){
     box.hidden=true;
     box.classList.remove('is-lvlup');
   }
+  if(unlockEl){unlockEl.hidden=true;unlockEl.textContent=''}
 }
 
 function syncSettingsNameAccountState(){
@@ -433,18 +445,20 @@ function applySignedInAccount(user,profile){
   const avatarColor=validAvatarColor(profile&&profile.avatarColor)||defaultAvatarColor(key);
   const cached=readAccountSkinCache(user.uid);
   const mapSkin=(typeof sanitizeMapSkinPref==='function'&&(sanitizeMapSkinPref(profile&&profile.mapSkin)||sanitizeMapSkinPref(cached&&cached.mapSkin)))||'auto';
+  const ballSkin=(typeof sanitizeBallSkinPref==='function'&&(sanitizeBallSkinPref(profile&&profile.ballSkin)||sanitizeBallSkinPref(cached&&cached.ballSkin)))||'auto';
   const charSkin=(typeof sanitizeCharSkinPref==='function'&&(sanitizeCharSkinPref(profile&&profile.charSkin)||sanitizeCharSkinPref(cached&&cached.charSkin)))||'auto';
   const charSkin2=(typeof sanitizeCharSkinPref==='function'&&(sanitizeCharSkinPref(profile&&profile.charSkin2)||sanitizeCharSkinPref(cached&&cached.charSkin2)))||'auto';
+  const trailSkin=(typeof sanitizeTrailSkinPref==='function'&&(sanitizeTrailSkinPref(profile&&profile.trailSkin)||sanitizeTrailSkinPref(cached&&cached.trailSkin)))||'none';
   const profileXp=profile&&profile.xp!==undefined?sanitizeXp(profile.xp):null;
   const cachedXp=readAccountXpCache(user.uid);
   const xp=profileXp!==null?profileXp:(profile?0:(cachedXp!==null?cachedXp:0));
 
-  accountUser={uid:user.uid,username:cleanName,usernameKey:key,avatarColor,mapSkin,charSkin,charSkin2,xp};
+  accountUser={uid:user.uid,username:cleanName,usernameKey:key,avatarColor,mapSkin,ballSkin,charSkin,charSkin2,trailSkin,xp};
   reopenNameAfterAuth=false;
   saveAccountHint(accountUser);
-  writeAccountSkinCache(user.uid,{mapSkin,charSkin,charSkin2});
+  writeAccountSkinCache(user.uid,{mapSkin,ballSkin,charSkin,charSkin2,trailSkin});
   writeAccountXpCache(user.uid,xp);
-  if(typeof applyAccountSkins==='function')applyAccountSkins({mapSkin,charSkin,charSkin2});
+  if(typeof applyAccountSkins==='function')applyAccountSkins({mapSkin,ballSkin,charSkin,charSkin2,trailSkin});
   if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState(user.uid);
   if(typeof setPlayerName==='function')setPlayerName(cleanName,{fromAccount:true});
   if(typeof closeNameModal==='function'&&$('nameModal')&&!$('nameModal').hidden)closeNameModal();
@@ -707,12 +721,16 @@ async function logoutAccount(){
 async function saveSignedInAccountSkins(skins){
   if(!isAccountSignedIn())return;
   const mapSkin=(typeof sanitizeMapSkinPref==='function'&&sanitizeMapSkinPref(skins&&skins.mapSkin))||'auto';
+  const ballSkin=(typeof sanitizeBallSkinPref==='function'&&sanitizeBallSkinPref(skins&&skins.ballSkin))||'auto';
   const charSkin=(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins&&skins.charSkin))||'auto';
   const charSkin2=(typeof sanitizeCharSkinPref==='function'&&sanitizeCharSkinPref(skins&&skins.charSkin2))||'auto';
+  const trailSkin=(typeof sanitizeTrailSkinPref==='function'&&sanitizeTrailSkinPref(skins&&skins.trailSkin))||'none';
   accountUser.mapSkin=mapSkin;
+  accountUser.ballSkin=ballSkin;
   accountUser.charSkin=charSkin;
   accountUser.charSkin2=charSkin2;
-  writeAccountSkinCache(accountUser.uid,{mapSkin,charSkin,charSkin2});
+  accountUser.trailSkin=trailSkin;
+  writeAccountSkinCache(accountUser.uid,{mapSkin,ballSkin,charSkin,charSkin2,trailSkin});
   if(typeof isFirebaseConfigured!=='function'||!isFirebaseConfigured())return;
   try{
     const {db}=await ensureAppAndDb();
@@ -720,15 +738,17 @@ async function saveSignedInAccountSkins(skins){
     const snap=await ref.get();
     const now=firebase.firestore.FieldValue.serverTimestamp();
     if(snap.exists){
-      await ref.update({mapSkin,charSkin,charSkin2,updatedAt:now});
+      await ref.update({mapSkin,ballSkin,charSkin,charSkin2,trailSkin,updatedAt:now});
     }else{
       await ref.set({
         username:accountUser.username,
         usernameKey:accountUser.usernameKey,
         avatarColor:accountUser.avatarColor,
         mapSkin,
+        ballSkin,
         charSkin,
         charSkin2,
+        trailSkin,
         xp:0,
         createdAt:now,
         updatedAt:now
@@ -802,15 +822,20 @@ async function awardMatchXp({modeType,winnerSide,matchId}={}){
   accountUser.xp=optimisticXp;
   saveAccountHint(accountUser);
   writeAccountXpCache(targetUid,optimisticXp);
+  const unlockedLabels=afterProg.level>beforeProg.level&&typeof getRewardsUnlockedBetween==='function'
+    ?getRewardsUnlockedBetween(beforeProg.level,afterProg.level).map(r=>r.label)
+    :[];
   lastOverlayXp={
     gained:gain,
     leveledUp:afterProg.level>beforeProg.level,
     level:afterProg.level,
     currentXp:afterProg.currentXp,
     neededXp:afterProg.neededXp,
+    unlockedLabels,
     matchId:cleanMatchId
   };
   renderAccountUI();
+  if(typeof renderSkinsUI==='function')renderSkinsUI();
   if(isProfileModalOpen())renderProfileModal();
   renderOverlayXp();
   if(afterProg.level>beforeProg.level){
@@ -856,8 +881,12 @@ async function awardMatchXp({modeType,winnerSide,matchId}={}){
         lastOverlayXp.level=syncedProg.level;
         lastOverlayXp.currentXp=syncedProg.currentXp;
         lastOverlayXp.neededXp=syncedProg.neededXp;
+        lastOverlayXp.unlockedLabels=syncedProg.level>beforeProg.level&&typeof getRewardsUnlockedBetween==='function'
+          ?getRewardsUnlockedBetween(beforeProg.level,syncedProg.level).map(r=>r.label)
+          :[];
       }
       renderAccountUI();
+      if(typeof renderSkinsUI==='function')renderSkinsUI();
       if(isProfileModalOpen())renderProfileModal();
       renderOverlayXp();
       return syncedProg;
@@ -984,6 +1013,19 @@ function renderProfileModal(){
     barEl:$('profXpBar'),
     fillEl:$('profXpFill')
   },prog);
+  const nextEl=$('profXpNext');
+  if(nextEl){
+    if(!st.signedIn){
+      nextEl.hidden=true;
+      nextEl.textContent='';
+    }else if(typeof getNextLevelReward==='function'){
+      const next=getNextLevelReward(prog.level);
+      nextEl.textContent=next
+        ?`Nächste Belohnung (Level ${next.level}): ${next.items.map(i=>i.label).join(' + ')}`
+        :'Alle Level-Belohnungen (bis Level 10) freigeschaltet!';
+      nextEl.hidden=false;
+    }
+  }
   if(colors){
     for(const b of colors.querySelectorAll('[data-avatar-color]')){
       b.setAttribute('aria-pressed',b.dataset.avatarColor===st.avatarColor?'true':'false');

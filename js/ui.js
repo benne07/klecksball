@@ -65,11 +65,15 @@ function setOnlineFmt(f,user){
 const isSim=()=>mode!=='online'||(typeof room!=='undefined'&&!!room&&!!room.isHost);
 
 function applyThemeUI(){
-  const mapSkin=activeMapSkin(),xmas=mapSkin==='weihnachten';
+  const mapSkin=activeMapSkin();
+  const labels={
+    weihnachten:'Spielfeld: Weihnachtslandschaft mit Lichterketten-Netz, links der rote Klecks, rechts der blaue',
+    sonnenuntergang:'Spielfeld: Strand bei Sonnenuntergang mit Netz, links der rote Klecks, rechts der blaue',
+    nachtstrand:'Spielfeld: Nachtstrand im Mondschein mit Leuchtnetz, links der rote Klecks, rechts der blaue',
+    strand:'Spielfeld: Strand mit Netz, links der rote Klecks, rechts der blaue'
+  };
   document.documentElement.dataset.theme=mapSkin;
-  cv.setAttribute('aria-label',xmas
-    ?'Spielfeld: Weihnachtslandschaft mit Lichterketten-Netz und Lebkuchenball, links der rote Klecks, rechts der blaue'
-    :'Spielfeld: Strand mit Netz und Wasserball, links der rote Klecks, rechts der blaue');
+  cv.setAttribute('aria-label',labels[mapSkin]||labels.strand);
   if(typeof renderSkinsUI==='function')renderSkinsUI();
 }
 applyThemeUI();

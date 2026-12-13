@@ -68,6 +68,7 @@
         <div class="ov-xp" id="ovXp" hidden aria-live="polite">
           <span class="ov-xp-gain" id="ovXpGain">+10 XP</span>
           <span class="ov-xp-sub" id="ovXpSub">Level 1 · 10 / 100 XP</span>
+          <span class="ov-xp-unlock" id="ovXpUnlock" hidden></span>
         </div>
         <div class="ov-lb" id="ovLb" hidden>
           <div class="ov-lb-head">
@@ -179,10 +180,11 @@
     </div>
     <div class="settings-panel" id="settingsPanelSkins" data-settings-panel="skins" role="tabpanel" aria-labelledby="tabSkins" hidden>
       <p class="season-banner" id="seasonBanner"></p>
+      <p class="skin-level-banner" id="skinLevelBanner" hidden></p>
       <div class="skin-lock-box" id="skinLockBox">
         <div class="skin-lock-copy">
           <strong>Nur mit Konto verfügbar</strong>
-          <p>Melde dich an oder registriere dich, um eigene Map-Skins und Charakter-Kosmetiks auszuwählen und für deinen Charakter zu speichern. Im Gastmodus gilt immer der aktuelle Saison-Standard.</p>
+          <p>Melde dich an oder registriere dich, um eigene Map-Skins, Ball-Skins, Charakter-Kosmetiks und Klecks-Spuren freizuschalten und zu speichern. Im Gastmodus gilt immer der aktuelle Saison-Standard.</p>
         </div>
         <div class="skin-lock-btns">
           <button type="button" class="btn acct-btn" id="skinToLogin">Anmelden</button>
@@ -191,66 +193,44 @@
       </div>
       <div class="skin-sections" id="skinSections">
         <section class="theme-box" aria-labelledby="mapSkinHead">
-        <div class="theme-head">
-          <h3 id="mapSkinHead">Map-Skin</h3>
-          <span class="theme-hint" id="mapSkinHint"></span>
-        </div>
-        <p class="skin-online-note" id="mapSkinOnlineNote" hidden></p>
-        <div class="skin-grid" role="group" aria-label="Map-Skin auswählen">
-          <button type="button" class="skin-card" data-map-skin="auto" aria-pressed="false">
-            <span class="skin-badge">Saison</span>
-            <span class="skin-preview"></span>
-            <span class="skin-name">Saison-Standard</span>
-            <span class="skin-sub"></span>
-          </button>
-          <button type="button" class="skin-card" data-map-skin="weihnachten" aria-pressed="false">
-            <span class="skin-preview"></span>
-            <span class="skin-name">Weihnachten</span>
-            <span class="skin-sub">Schnee &amp; Lebkuchenball</span>
-          </button>
-          <button type="button" class="skin-card" data-map-skin="strand" aria-pressed="false">
-            <span class="skin-preview"></span>
-            <span class="skin-name">Strand</span>
-            <span class="skin-sub">Sand &amp; Wasserball</span>
-          </button>
-        </div>
-      </section>
-      <section class="theme-box" aria-labelledby="charSkinHead">
-        <div class="theme-head">
-          <h3 id="charSkinHead">Charakter-Kosmetik</h3>
-          <span class="theme-hint" id="charSkinHint"></span>
-        </div>
-        <p class="skin-online-note" id="charSkinOnlineNote" hidden></p>
-        <div class="skin-grid" role="group" aria-label="Charakter-Kosmetik auswählen">
-          <button type="button" class="skin-card" data-char-skin="auto" aria-pressed="false">
-            <span class="skin-badge">Saison</span>
-            <span class="skin-preview"></span>
-            <span class="skin-name">Saison-Standard</span>
-            <span class="skin-sub"></span>
-          </button>
-          <button type="button" class="skin-card" data-char-skin="santa" aria-pressed="false">
-            <span class="skin-preview"></span>
-            <span class="skin-name">Weihnachtsmütze</span>
-            <span class="skin-sub">Rote Zipfelmütze</span>
-          </button>
-          <button type="button" class="skin-card" data-char-skin="none" aria-pressed="false">
-            <span class="skin-preview"></span>
-            <span class="skin-name">Ohne</span>
-            <span class="skin-sub">Klassischer Klecks</span>
-          </button>
-        </div>
-      </section>
-      <section class="theme-box" aria-labelledby="charSkin2Head">
-        <div class="theme-head">
-          <h3 id="charSkin2Head">Blau (Zu zweit)</h3>
-          <span class="theme-hint" id="charSkin2Hint"></span>
-        </div>
-        <div class="seg theme-seg" id="charSkin2Seg" role="group" aria-label="Charakter-Kosmetik für Blau im Zu-zweit-Modus">
-          <button type="button" data-char-skin2="auto">Saison-Standard</button>
-          <button type="button" data-char-skin2="santa">Weihnachtsmütze</button>
-          <button type="button" data-char-skin2="none">Ohne</button>
-        </div>
-      </section>
+          <div class="theme-head">
+            <h3 id="mapSkinHead">Map-Skin</h3>
+            <span class="theme-hint" id="mapSkinHint"></span>
+          </div>
+          <p class="skin-online-note" id="mapSkinOnlineNote" hidden></p>
+          <div class="skin-grid" id="mapSkinGrid" role="group" aria-label="Map-Skin auswählen"></div>
+        </section>
+        <section class="theme-box" aria-labelledby="ballSkinHead">
+          <div class="theme-head">
+            <h3 id="ballSkinHead">Ball-Skin</h3>
+            <span class="theme-hint" id="ballSkinHint"></span>
+          </div>
+          <p class="skin-online-note" id="ballSkinOnlineNote" hidden></p>
+          <div class="skin-grid" id="ballSkinGrid" role="group" aria-label="Ball-Skin auswählen"></div>
+        </section>
+        <section class="theme-box" aria-labelledby="charSkinHead">
+          <div class="theme-head">
+            <h3 id="charSkinHead">Charakter-Kosmetik</h3>
+            <span class="theme-hint" id="charSkinHint"></span>
+          </div>
+          <p class="skin-online-note" id="charSkinOnlineNote" hidden></p>
+          <div class="skin-grid" id="charSkinGrid" role="group" aria-label="Charakter-Kosmetik auswählen"></div>
+        </section>
+        <section class="theme-box" aria-labelledby="trailSkinHead">
+          <div class="theme-head">
+            <h3 id="trailSkinHead">Klecks-Spur</h3>
+            <span class="theme-hint" id="trailSkinHint"></span>
+          </div>
+          <p class="skin-online-note" id="trailSkinOnlineNote" hidden></p>
+          <div class="skin-grid" id="trailSkinGrid" role="group" aria-label="Klecks-Spur auswählen"></div>
+        </section>
+        <section class="theme-box" aria-labelledby="charSkin2Head">
+          <div class="theme-head">
+            <h3 id="charSkin2Head">Blau (Zu zweit)</h3>
+            <span class="theme-hint" id="charSkin2Hint"></span>
+          </div>
+          <div class="seg theme-seg char2-seg" id="charSkin2Seg" role="group" aria-label="Charakter-Kosmetik für Blau im Zu-zweit-Modus"></div>
+        </section>
       </div>
     </div>
     <div class="settings-panel" id="settingsPanelControls" data-settings-panel="controls" role="tabpanel" aria-labelledby="tabControls" hidden>
@@ -414,6 +394,7 @@
       <div class="xp-bar" id="profXpBar" role="progressbar" aria-label="Level-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="xp-fill" id="profXpFill" style="width:0%"></div>
       </div>
+      <p class="xp-next" id="profXpNext" hidden></p>
     </div>
     <div class="prof-box">
       <span class="prof-label">Avatar-Farbe</span>
