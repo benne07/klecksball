@@ -73,10 +73,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-of
 .seg button,.btn{min-height:44px;padding:0 14px;border:0;border-radius:11px;background:transparent;color:var(--ink);font:800 15px/1 Nunito,sans-serif;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--sun);color:var(--cardink)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
-.bar-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{background:var(--deep);border:2px solid var(--rim)}
-.btn-lb,.btn-skins{border-color:rgba(255,214,90,.55)}
-.btn-lb:hover:not(:disabled),.btn-skins:hover:not(:disabled){border-color:var(--sun)}
+.btn-lb{border-color:rgba(255,214,90,.55)}
+.btn-lb:hover:not(:disabled){border-color:var(--sun)}
 .btn:disabled{opacity:.45;cursor:default}
 .seg button:disabled{opacity:.45;cursor:default}
 .btn:hover:not(:disabled),.seg button:hover:not(:disabled){filter:brightness(1.2)}
