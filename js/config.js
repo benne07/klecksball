@@ -20,11 +20,13 @@ const CFG_DEFAULT={
     normal:{speed:.86,error:18,reaction:7,jumpChance:.5,dashChance:.35,fireChance:.25},
     profi:{speed:1,error:5,reaction:2,jumpChance:.9,dashChance:.7,fireChance:.55}},
   online:{maxSpectators:5},
+  xp:{win:100,loss:40,levelBase:100,levelStep:50},
   firebase:{apiKey:'',authDomain:'',projectId:'',storageBucket:'',messagingSenderId:'',appId:'',collection:'leaderboard_1v1'},
 };
 /* Grenzen, damit ein Tippfehler in config.json das Spiel nicht unspielbar macht */
 const CFG_LIMITS={'ball.radius':[6,60],'player.radius':[12,70],'net.height':[20,330],'rules.pointsToWin':[1,99],'rules.winLead':[1,10],'rules.maxTouches':[1,10],
-  'powerUps.maxOnField':[0,6],'powerUps.intervalMin':[1,120],'powerUps.intervalMax':[1,120],'powerUps.lifetime':[1,120],'online.maxSpectators':[0,20]};
+  'powerUps.maxOnField':[0,6],'powerUps.intervalMin':[1,120],'powerUps.intervalMax':[1,120],'powerUps.lifetime':[1,120],'online.maxSpectators':[0,20],
+  'xp.win':[1,200],'xp.loss':[1,200],'xp.levelBase':[10,10000],'xp.levelStep':[0,5000]};
 let W=800,H=450,G=400,NX=400;
 const NW=5,STEP=1000/60,FPS=60,AIR=89;
 let CFG,NT,R,BR,HITY,GRAV,SPD,MAXS,courtInit=false;
@@ -50,6 +52,11 @@ function applyConfig(c){
   c.rules.pointsToWin=Math.round(c.rules.pointsToWin);c.rules.winLead=Math.round(c.rules.winLead);
   c.rules.maxTouches=Math.round(c.rules.maxTouches);c.powerUps.maxOnField=Math.round(c.powerUps.maxOnField);
   c.online.maxSpectators=Math.round(c.online.maxSpectators);
+  if(c.xp){
+    c.xp.win=Math.round(c.xp.win);c.xp.loss=Math.round(c.xp.loss);
+    c.xp.levelBase=Math.round(c.xp.levelBase);c.xp.levelStep=Math.round(c.xp.levelStep);
+    if(c.xp.loss>c.xp.win)c.xp.loss=c.xp.win;
+  }
   if(c.powerUps.intervalMax<c.powerUps.intervalMin)c.powerUps.intervalMax=c.powerUps.intervalMin;
   if(c.firebase){
     for(const k in c.firebase)if(typeof c.firebase[k]==='string')c.firebase[k]=c.firebase[k].trim();
@@ -60,6 +67,8 @@ function applyConfig(c){
   if(typeof applySkinConfig==='function')applySkinConfig(c);
   if(typeof applyThemeUI==='function')applyThemeUI();
   if(courtInit)syncCourt();
+  if(typeof renderAccountUI==='function')renderAccountUI();
+  if(typeof isProfileModalOpen==='function'&&isProfileModalOpen()&&typeof renderProfileModal==='function')renderProfileModal();
   const names={leicht:'Leicht',normal:'Normal',profi:'Profi'};
   for(const k in names){const a=c.ai[k];DIFF[k]={spd:a.speed,err:a.error,react:a.reaction,jump:a.jumpChance,dash:a.dashChance,fire:a.fireChance,name:names[k]}}
 }

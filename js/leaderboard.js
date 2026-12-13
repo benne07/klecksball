@@ -429,6 +429,9 @@ async function onOnline1v1MatchOver(winnerSide,scoreRed,scoreBlue,mid){
   if((ms===0||ms===1)&&typeof trackFinishedMatch==='function'){
     trackFinishedMatch({modeType:'online_1v1',winnerSide,scoreRed,scoreBlue,matchId:effMid});
   }
+  if((ms===0||ms===1)&&typeof awardMatchXp==='function'){
+    awardMatchXp({modeType:'online_1v1',winnerSide,matchId:effMid});
+  }
 
   try{
     const {rows,selfRow,uid}=await fetchLeaderboardSnapshot();

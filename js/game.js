@@ -50,10 +50,14 @@ function afterPoint(){
       netLogFinish('over');
       hostOverlay();
       if(!is2v2()&&typeof onOnline1v1MatchOver==='function')onOnline1v1MatchOver(w,score[0],score[1],matchId);
-      else if(is2v2()&&typeof trackFinishedMatch==='function')trackFinishedMatch({modeType:'online_2v2',winnerSide:w,scoreRed:score[0],scoreBlue:score[1],matchId});
+      else if(is2v2()){
+        if(typeof trackFinishedMatch==='function')trackFinishedMatch({modeType:'online_2v2',winnerSide:w,scoreRed:score[0],scoreBlue:score[1],matchId});
+        if(typeof awardMatchXp==='function')awardMatchXp({modeType:'online_2v2',winnerSide:w,matchId});
+      }
     }else{
       showOv(winText(w),`Endstand ${score[0]} : ${score[1]}`+extra,'Nochmal',newGame);
       if(typeof trackFinishedMatch==='function')trackFinishedMatch({modeType:mode,difficulty:mode==='ki'?diff:'',winnerSide:w,scoreRed:score[0],scoreBlue:score[1],matchId});
+      if(typeof awardMatchXp==='function')awardMatchXp({modeType:mode,winnerSide:w,matchId});
     }
   }else resetRally();
 }

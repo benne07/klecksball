@@ -24,13 +24,25 @@
         <button type="button" class="btn acct-btn acct-reg" id="bRegister">Registrieren</button>
       </div>
       <div class="avatar-wrap" id="avatarWrap">
-        <button type="button" class="avatar-btn" id="bAvatar" aria-label="Menü &amp; Einstellungen" aria-haspopup="menu" aria-expanded="false" aria-controls="avatarMenu"></button>
+        <button type="button" class="avatar-btn" id="bAvatar" aria-label="Menü &amp; Einstellungen" aria-haspopup="menu" aria-expanded="false" aria-controls="avatarMenu">
+          <span class="avatar-pic" id="avatarPic"></span>
+          <span class="avatar-lvl" id="avatarLvl" hidden aria-hidden="true">Lvl 1</span>
+        </button>
         <div class="avatar-menu" id="avatarMenu" role="menu" hidden aria-label="Konto- und Einstellungsmenü">
           <div class="avatar-menu-head">
             <div class="avatar-menu-pic" id="menuAvatar"></div>
             <div class="avatar-menu-meta">
               <div class="avatar-menu-name" id="menuName">Gast</div>
               <span class="avatar-menu-badge is-guest" id="menuBadge">Gastmodus</span>
+            </div>
+          </div>
+          <div class="avatar-menu-xp" id="menuXpBox" hidden>
+            <div class="xp-head">
+              <span class="xp-lvl" id="menuXpLvl">Level 1</span>
+              <span class="xp-val" id="menuXpVal">0 / 100 XP</span>
+            </div>
+            <div class="xp-bar" id="menuXpBar" role="progressbar" aria-label="Level-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="xp-fill" id="menuXpFill" style="width:0%"></div>
             </div>
           </div>
           <div class="avatar-menu-list">
@@ -53,6 +65,10 @@
       <div class="card" id="ovCard">
         <h2 id="ovT">Klecksball</h2>
         <p id="ovP">Spiel den Wasserball über das Netz. Landet er in deinem Sand, punktet die Gegenseite. Pro Seite höchstens drei Berührungen.</p>
+        <div class="ov-xp" id="ovXp" hidden aria-live="polite">
+          <span class="ov-xp-gain" id="ovXpGain">+100 XP</span>
+          <span class="ov-xp-sub" id="ovXpSub">Level 1 · 40 / 100 XP</span>
+        </div>
         <div class="ov-lb" id="ovLb" hidden>
           <div class="ov-lb-head">
             <span>Online 1v1 Bestenliste</span>
@@ -381,10 +397,22 @@
       <button type="button" class="modal-x" id="profClose" aria-label="Schließen">×</button>
     </div>
     <div class="prof-head">
-      <div class="prof-avatar" id="profAvatar"></div>
+      <div class="prof-avatar-wrap">
+        <div class="prof-avatar" id="profAvatar"></div>
+        <span class="avatar-lvl prof-lvl" id="profLvl" hidden aria-hidden="true">Lvl 1</span>
+      </div>
       <div class="prof-meta">
         <div class="prof-name" id="profName">Spieler</div>
         <span class="prof-badge">Angemeldet</span>
+      </div>
+    </div>
+    <div class="prof-box prof-xp-box" id="profXpBox">
+      <div class="xp-head">
+        <span class="xp-lvl" id="profXpLvl">Level 1</span>
+        <span class="xp-val" id="profXpVal">0 / 100 XP</span>
+      </div>
+      <div class="xp-bar" id="profXpBar" role="progressbar" aria-label="Level-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="xp-fill" id="profXpFill" style="width:0%"></div>
       </div>
     </div>
     <div class="prof-box">

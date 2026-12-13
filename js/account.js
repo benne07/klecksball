@@ -2,6 +2,8 @@
 
 const ACCT_HINT_KEY='klecks-acct-hint';
 const ACCT_SKINS_CACHE_KEY='klecks-acct-skins';
+const ACCT_XP_CACHE_KEY='klecks-acct-xp';
+const ACCT_XP_MAX=10000000;
 const ACCT_EMAIL_DOMAIN='users.klecksball.app';
 const AVATAR_COLORS={
   coral:{label:'Koralle',c:'#ff6150',l:'#ffc0b2',d:'#c7362a'},
@@ -148,9 +150,62 @@ let authTab='login';
 let reopenNameAfterAuth=false;
 let accountLastFocus=null;
 let profileLastFocus=null;
+const awardedXpMatchIds=new Set();
+let lastOverlayXp=null;
 
 function isAccountSignedIn(){
   return Boolean(accountUser&&accountUser.uid);
+}
+
+function sanitizeXp(val){
+  if(val===null||val===undefined||val==='')return null;
+  const n=Number(val);
+  if(!Number.isFinite(n)||n<0)return null;
+  return Math.min(ACCT_XP_MAX,Math.floor(n));
+}
+
+function xpNeededForLevel(level){
+  const lvl=Math.max(1,Math.floor(Number(level)||1));
+  const base=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.levelBase)?CFG.xp.levelBase:100;
+  const step=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.levelStep)?CFG.xp.levelStep:50;
+  return Math.max(1,Math.round(base+(lvl-1)*step));
+}
+
+function getLevelProgress(totalXp){
+  const xp=sanitizeXp(totalXp)||0;
+  let level=1,rem=xp,needed=xpNeededForLevel(1);
+  while(rem>=needed&&level<999){
+    rem-=needed;
+    level++;
+    needed=xpNeededForLevel(level);
+  }
+  const pct=Math.max(0,Math.min(100,Math.round((rem/needed)*1000)/10));
+  return{level,currentXp:rem,neededXp:needed,totalXp:xp,pct};
+}
+
+function readAccountXpCache(uid){
+  if(!uid)return null;
+  try{
+    const raw=localStorage.getItem(ACCT_XP_CACHE_KEY);
+    if(!raw)return null;
+    const all=JSON.parse(raw);
+    return all&&typeof all==='object'?sanitizeXp(all[uid]):null;
+  }catch(e){return null}
+}
+
+function writeAccountXpCache(uid,xp){
+  const clean=sanitizeXp(xp);
+  if(!uid||clean===null)return;
+  try{
+    let all={};
+    const raw=localStorage.getItem(ACCT_XP_CACHE_KEY);
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))all=parsed;
+    }
+    all[uid]=clean;
+    localStorage.setItem(ACCT_XP_CACHE_KEY,JSON.stringify(all));
+  }catch(e){}
 }
 
 function readStoredAccountHint(){
@@ -162,7 +217,8 @@ function readStoredAccountHint(){
     const nm=validatePlayerName(d.username);
     if(!nm.ok)return null;
     const col=validAvatarColor(d.avatarColor)||defaultAvatarColor(accountUsernameKey(nm.name));
-    return{username:nm.name,avatarColor:col};
+    const xp=sanitizeXp(d.xp)||0;
+    return{username:nm.name,avatarColor:col,xp};
   }catch(e){return null}
 }
 
@@ -175,7 +231,8 @@ function saveAccountHint(user){
   try{
     localStorage.setItem(ACCT_HINT_KEY,JSON.stringify({
       username:user.username,
-      avatarColor:validAvatarColor(user.avatarColor)||'coral'
+      avatarColor:validAvatarColor(user.avatarColor)||'coral',
+      xp:sanitizeXp(user.xp)||0
     }));
   }catch(e){}
 }
@@ -218,10 +275,21 @@ function clearAccountHint(){
 }
 
 function getHeaderAvatarState(){
-  if(isAccountSignedIn())return{signedIn:true,username:accountUser.username,avatarColor:accountUser.avatarColor,pending:false};
+  if(isAccountSignedIn())return{signedIn:true,username:accountUser.username,avatarColor:accountUser.avatarColor,xp:sanitizeXp(accountUser.xp)||0,pending:false};
   const hint=readStoredAccountHint();
-  if(hint)return{signedIn:true,username:hint.username,avatarColor:hint.avatarColor,pending:true};
-  return{signedIn:false,username:'',avatarColor:'coral',pending:false};
+  if(hint)return{signedIn:true,username:hint.username,avatarColor:hint.avatarColor,xp:sanitizeXp(hint.xp)||0,pending:true};
+  return{signedIn:false,username:'',avatarColor:'coral',xp:0,pending:false};
+}
+
+function renderXpBarElements({lvlEl,valEl,barEl,fillEl},prog){
+  if(lvlEl)lvlEl.textContent=`Level ${prog.level}`;
+  if(valEl)valEl.textContent=`${prog.currentXp} / ${prog.neededXp} XP`;
+  if(barEl){
+    barEl.setAttribute('aria-valuemax',String(prog.neededXp));
+    barEl.setAttribute('aria-valuenow',String(prog.currentXp));
+    barEl.setAttribute('aria-valuetext',`Level ${prog.level}, ${prog.currentXp} von ${prog.neededXp} XP`);
+  }
+  if(fillEl)fillEl.style.width=`${prog.pct}%`;
 }
 
 function isAvatarMenuOpen(){
@@ -230,7 +298,7 @@ function isAvatarMenuOpen(){
 }
 
 function renderAvatarMenu(){
-  const av=$('menuAvatar'),nm=$('menuName'),badge=$('menuBadge');
+  const av=$('menuAvatar'),nm=$('menuName'),badge=$('menuBadge'),xpBox=$('menuXpBox');
   const mProf=$('menuProfile'),mLogin=$('menuLogin'),mReg=$('menuRegister'),mLogout=$('menuLogout');
   const st=getHeaderAvatarState();
   if(av)renderKlecksAvatar(av,st.signedIn?st.avatarColor:'guest',38);
@@ -238,6 +306,17 @@ function renderAvatarMenu(){
   if(badge){
     badge.textContent=st.signedIn?'Angemeldet':'Gastmodus';
     badge.classList.toggle('is-guest',!st.signedIn);
+  }
+  if(xpBox){
+    xpBox.hidden=!st.signedIn;
+    if(st.signedIn){
+      renderXpBarElements({
+        lvlEl:$('menuXpLvl'),
+        valEl:$('menuXpVal'),
+        barEl:$('menuXpBar'),
+        fillEl:$('menuXpFill')
+      },getLevelProgress(st.xp));
+    }
   }
   if(mProf)mProf.hidden=!st.signedIn;
   if(mLogout)mLogout.hidden=!st.signedIn;
@@ -271,26 +350,63 @@ function toggleAvatarMenu(){
 }
 
 function renderAccountUI(){
-  const guest=$('acctGuest'),avatarBtn=$('bAvatar');
+  const guest=$('acctGuest'),avatarBtn=$('bAvatar'),avatarPic=$('avatarPic'),avatarLvl=$('avatarLvl');
   if(!guest||!avatarBtn)return;
+  const picTarget=avatarPic||avatarBtn;
   const st=getHeaderAvatarState();
   avatarBtn.hidden=false;
   if(st.signedIn){
+    const prog=getLevelProgress(st.xp);
     guest.hidden=true;
     avatarBtn.classList.remove('is-guest');
-    renderKlecksAvatar(avatarBtn,st.avatarColor,38);
-    const label=`Menü: ${st.username}`;
+    renderKlecksAvatar(picTarget,st.avatarColor,38);
+    if(avatarLvl){
+      avatarLvl.hidden=false;
+      avatarLvl.textContent=`Lvl ${prog.level}`;
+    }
+    const label=`Menü: ${st.username} (Level ${prog.level})`;
     avatarBtn.setAttribute('aria-label',label);
     avatarBtn.title=label;
   }else{
     guest.hidden=false;
     avatarBtn.classList.add('is-guest');
-    renderKlecksAvatar(avatarBtn,'guest',38);
+    renderKlecksAvatar(picTarget,'guest',38);
+    if(avatarLvl)avatarLvl.hidden=true;
     const label=playerName?`Menü: ${playerName}`:'Menü & Einstellungen';
     avatarBtn.setAttribute('aria-label',label);
     avatarBtn.title=label;
   }
   renderAvatarMenu();
+}
+
+function renderOverlayXp(){
+  const box=$('ovXp'),gainEl=$('ovXpGain'),subEl=$('ovXpSub');
+  if(!box||!gainEl||!subEl)return;
+  const ov=$('ov');
+  const canShow=Boolean(lastOverlayXp&&isAccountSignedIn()&&typeof state!=='undefined'&&state==='over'&&ov&&!ov.hidden);
+  if(!canShow){
+    box.hidden=true;
+    box.classList.remove('is-lvlup');
+    return;
+  }
+  gainEl.textContent=`+${lastOverlayXp.gained} XP`;
+  subEl.textContent=lastOverlayXp.leveledUp
+    ?`Level ${lastOverlayXp.level} erreicht! · ${lastOverlayXp.currentXp} / ${lastOverlayXp.neededXp} XP`
+    :`Level ${lastOverlayXp.level} · ${lastOverlayXp.currentXp} / ${lastOverlayXp.neededXp} XP`;
+  box.classList.toggle('is-lvlup',Boolean(lastOverlayXp.leveledUp));
+  box.hidden=false;
+}
+
+function showMatchXpInOverlay(){
+  renderOverlayXp();
+}
+
+function hideMatchXpInOverlay(){
+  const box=$('ovXp');
+  if(box){
+    box.hidden=true;
+    box.classList.remove('is-lvlup');
+  }
 }
 
 function syncSettingsNameAccountState(){
@@ -319,11 +435,15 @@ function applySignedInAccount(user,profile){
   const mapSkin=(typeof sanitizeMapSkinPref==='function'&&(sanitizeMapSkinPref(profile&&profile.mapSkin)||sanitizeMapSkinPref(cached&&cached.mapSkin)))||'auto';
   const charSkin=(typeof sanitizeCharSkinPref==='function'&&(sanitizeCharSkinPref(profile&&profile.charSkin)||sanitizeCharSkinPref(cached&&cached.charSkin)))||'auto';
   const charSkin2=(typeof sanitizeCharSkinPref==='function'&&(sanitizeCharSkinPref(profile&&profile.charSkin2)||sanitizeCharSkinPref(cached&&cached.charSkin2)))||'auto';
+  const profileXp=profile&&profile.xp!==undefined?sanitizeXp(profile.xp):null;
+  const cachedXp=readAccountXpCache(user.uid);
+  const xp=profileXp!==null?profileXp:(profile?0:(cachedXp!==null?cachedXp:0));
 
-  accountUser={uid:user.uid,username:cleanName,usernameKey:key,avatarColor,mapSkin,charSkin,charSkin2};
+  accountUser={uid:user.uid,username:cleanName,usernameKey:key,avatarColor,mapSkin,charSkin,charSkin2,xp};
   reopenNameAfterAuth=false;
   saveAccountHint(accountUser);
   writeAccountSkinCache(user.uid,{mapSkin,charSkin,charSkin2});
+  writeAccountXpCache(user.uid,xp);
   if(typeof applyAccountSkins==='function')applyAccountSkins({mapSkin,charSkin,charSkin2});
   if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState(user.uid);
   if(typeof setPlayerName==='function')setPlayerName(cleanName,{fromAccount:true});
@@ -343,6 +463,7 @@ async function persistUserProfileDocs(db,uid,username,usernameKey,avatarColor,cr
         username,
         usernameKey,
         avatarColor,
+        xp:0,
         createdAt:now,
         updatedAt:now
       });
@@ -392,6 +513,9 @@ function bindAccountAuthListener(auth){
       return;
     }
     accountUser=null;
+    awardedXpMatchIds.clear();
+    lastOverlayXp=null;
+    hideMatchXpInOverlay();
     clearAccountHint();
     if(typeof clearAccountSkins==='function')clearAccountSkins();
     if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState(user?user.uid:'');
@@ -567,6 +691,9 @@ async function logoutAccount(){
     console.warn('Konto: Abmelden fehlgeschlagen.',err&&err.message?err.message:err);
   }finally{
     accountUser=null;
+    awardedXpMatchIds.clear();
+    lastOverlayXp=null;
+    hideMatchXpInOverlay();
     clearAccountHint();
     if(typeof clearAccountSkins==='function')clearAccountSkins();
     if(typeof syncLeaderboardAuthState==='function')syncLeaderboardAuthState('');
@@ -602,6 +729,7 @@ async function saveSignedInAccountSkins(skins){
         mapSkin,
         charSkin,
         charSkin2,
+        xp:0,
         createdAt:now,
         updatedAt:now
       });
@@ -632,6 +760,7 @@ async function updateAccountAvatarColor(colorKey){
         username:accountUser.username,
         usernameKey:accountUser.usernameKey,
         avatarColor:cleanColor,
+        xp:0,
         createdAt:now,
         updatedAt:now
       });
@@ -640,6 +769,103 @@ async function updateAccountAvatarColor(colorKey){
   }catch(err){
     console.warn('Konto: Avatar-Farbe konnte nicht synchronisiert werden.',err&&err.message?err.message:err);
   }
+}
+
+async function awardMatchXp({modeType,winnerSide,matchId}={}){
+  if(!isAccountSignedIn())return null;
+  if(modeType!=='local'&&modeType!=='online_1v1'&&modeType!=='online_2v2')return null;
+  let won=false;
+  if(modeType==='local'){
+    won=winnerSide===0;
+  }else{
+    const ms=typeof mySide==='function'?mySide():-1;
+    if(ms!==0&&ms!==1)return null;
+    won=winnerSide===ms;
+  }
+  const cleanMatchId=typeof sanitizeTrackMatchId==='function'
+    ?sanitizeTrackMatchId(matchId)
+    :(String(matchId||'').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,64)||`m-${Date.now().toString(36)}`);
+  const targetUid=accountUser.uid;
+  const dedupKey=`${targetUid}:${cleanMatchId}`;
+  if(awardedXpMatchIds.has(dedupKey))return null;
+  awardedXpMatchIds.add(dedupKey);
+
+  const rawWin=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.win)?CFG.xp.win:100;
+  const rawLoss=typeof CFG!=='undefined'&&CFG&&CFG.xp&&Number.isFinite(CFG.xp.loss)?CFG.xp.loss:40;
+  const gain=Math.max(1,Math.min(200,Math.round(won?rawWin:rawLoss)));
+
+  const beforeXp=sanitizeXp(accountUser.xp)||0;
+  const beforeProg=getLevelProgress(beforeXp);
+  const optimisticXp=Math.min(ACCT_XP_MAX,beforeXp+gain);
+  const afterProg=getLevelProgress(optimisticXp);
+
+  accountUser.xp=optimisticXp;
+  saveAccountHint(accountUser);
+  writeAccountXpCache(targetUid,optimisticXp);
+  lastOverlayXp={
+    gained:gain,
+    leveledUp:afterProg.level>beforeProg.level,
+    level:afterProg.level,
+    currentXp:afterProg.currentXp,
+    neededXp:afterProg.neededXp,
+    matchId:cleanMatchId
+  };
+  renderAccountUI();
+  if(isProfileModalOpen())renderProfileModal();
+  renderOverlayXp();
+  if(afterProg.level>beforeProg.level){
+    const lvlEl=$('avatarLvl');
+    if(lvlEl){lvlEl.classList.remove('lvl-up');void lvlEl.offsetWidth;lvlEl.classList.add('lvl-up')}
+  }
+
+  if(typeof isFirebaseConfigured!=='function'||!isFirebaseConfigured())return afterProg;
+  try{
+    const {db,auth}=await ensureAppAndDb();
+    const cur=auth&&auth.currentUser;
+    if(!cur||cur.isAnonymous||cur.uid!==targetUid)return afterProg;
+    const ref=db.collection('users').doc(targetUid);
+    const preSnap=await ref.get();
+    if(!preSnap.exists){
+      await persistUserProfileDocs(db,targetUid,accountUser.username,accountUser.usernameKey,accountUser.avatarColor,true);
+    }
+    let committedXp=optimisticXp;
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists)return;
+      const prev=snap.data()||{};
+      const prevXp=sanitizeXp(prev.xp)||0;
+      if(prev.lastXpMatchId===cleanMatchId){
+        committedXp=prevXp;
+        return;
+      }
+      const nextXp=Math.min(ACCT_XP_MAX,prevXp+gain);
+      tx.update(ref,{
+        xp:nextXp,
+        lastXpMatchId:cleanMatchId,
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      committedXp=nextXp;
+    });
+    if(isAccountSignedIn()&&accountUser.uid===targetUid){
+      accountUser.xp=committedXp;
+      saveAccountHint(accountUser);
+      writeAccountXpCache(targetUid,committedXp);
+      const syncedProg=getLevelProgress(committedXp);
+      if(lastOverlayXp&&lastOverlayXp.matchId===cleanMatchId){
+        lastOverlayXp.leveledUp=syncedProg.level>beforeProg.level;
+        lastOverlayXp.level=syncedProg.level;
+        lastOverlayXp.currentXp=syncedProg.currentXp;
+        lastOverlayXp.neededXp=syncedProg.neededXp;
+      }
+      renderAccountUI();
+      if(isProfileModalOpen())renderProfileModal();
+      renderOverlayXp();
+      return syncedProg;
+    }
+  }catch(err){
+    console.warn('Konto: XP konnten nicht in Firestore gespeichert werden.',err&&err.message?err.message:err);
+  }
+  return afterProg;
 }
 
 function setAccountBusy(busy){
@@ -743,10 +969,21 @@ function closeAuthModal(){
 }
 
 function renderProfileModal(){
-  const av=$('profAvatar'),nm=$('profName'),colors=$('profColors');
+  const av=$('profAvatar'),nm=$('profName'),colors=$('profColors'),lvlBadge=$('profLvl');
   const st=getHeaderAvatarState();
+  const prog=getLevelProgress(st.xp);
   if(av)renderKlecksAvatar(av,st.avatarColor,64);
+  if(lvlBadge){
+    lvlBadge.hidden=!st.signedIn;
+    if(st.signedIn)lvlBadge.textContent=`Lvl ${prog.level}`;
+  }
   if(nm)nm.textContent=st.username||playerName||'Spieler';
+  renderXpBarElements({
+    lvlEl:$('profXpLvl'),
+    valEl:$('profXpVal'),
+    barEl:$('profXpBar'),
+    fillEl:$('profXpFill')
+  },prog);
   if(colors){
     for(const b of colors.querySelectorAll('[data-avatar-color]')){
       b.setAttribute('aria-pressed',b.dataset.avatarColor===st.avatarColor?'true':'false');
