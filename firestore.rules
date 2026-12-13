@@ -24,16 +24,20 @@ rules_version = '2';
 //
 // Collection: users
 // Dokument-ID: {uid} (entspricht request.auth.uid eines per E-Mail/Passwort registrierten Nutzers)
-// Erlaubte Felder (5 Pflichtfelder + 3 optionale Skin-Felder, keine Zusatzfelder zulässig):
-//   - username    : string    (Pflicht, unveränderlich, 1..16 Zeichen, getrimmt >= 1 Zeichen,
-//                              nicht 'ai' unabhängig von Groß-/Kleinschreibung)
-//   - usernameKey : string    (Pflicht, unveränderlich, exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
-//   - avatarColor : string    (Pflicht, einer von ['coral', 'orange', 'blue', 'cyan', 'sun', 'mint'])
-//   - mapSkin     : string    (Optional, einer von ['auto', 'strand', 'weihnachten'])
-//   - charSkin    : string    (Optional, einer von ['auto', 'none', 'santa'])
-//   - charSkin2   : string    (Optional, einer von ['auto', 'none', 'santa'])
-//   - createdAt   : timestamp (Pflicht, unveränderlich, bei Create == request.time)
-//   - updatedAt   : timestamp (Pflicht, muss bei Create und Update exakt request.time entsprechen)
+// Erlaubte Felder (5 Pflichtfelder + 5 optionale Felder [3 Skins + 2 Level-/XP-Felder], keine Zusatzfelder zulässig):
+//   - username      : string    (Pflicht, unveränderlich, 1..16 Zeichen, getrimmt >= 1 Zeichen,
+//                                nicht 'ai' unabhängig von Groß-/Kleinschreibung)
+//   - usernameKey   : string    (Pflicht, unveränderlich, exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
+//   - avatarColor   : string    (Pflicht, einer von ['coral', 'orange', 'blue', 'cyan', 'sun', 'mint'])
+//   - mapSkin       : string    (Optional, einer von ['auto', 'strand', 'weihnachten'])
+//   - charSkin      : string    (Optional, einer von ['auto', 'none', 'santa'])
+//   - charSkin2     : string    (Optional, einer von ['auto', 'none', 'santa'])
+//   - xp            : int       (Optional, 0..10000000; Gesamt-XP, abgeleitetes Level startet bei 1 für xp == 0;
+//                                bei Create nicht gesetzt oder 0, bei XP-Update +1..+200 je Match)
+//   - lastXpMatchId : string    (Optional, 1..64 Zeichen ^[a-zA-Z0-9_-]{1,64}$; bei Create nicht gesetzt,
+//                                muss sich bei jedem XP-Update ändern)
+//   - createdAt     : timestamp (Pflicht, unveränderlich, bei Create == request.time)
+//   - updatedAt     : timestamp (Pflicht, muss bei Create und Update exakt request.time entsprechen)
 //
 // Collection: usernames
 // Dokument-ID: {usernameKey} (exakt 32 Kleinbuchstaben-Hexzeichen ^[0-9a-f]{32}$)
@@ -155,6 +159,14 @@ service cloud.firestore {
     // Prüft, ob im Zieldokument ausschließlich erlaubte Felder vorkommen.
     function hasOnlyAllowedFields(fields) {
       return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Prüft eine gültige Match-ID (1..64 Zeichen, nur [a-zA-Z0-9_-]).
+    function isValidMatchId(matchId) {
+      return matchId is string &&
+             matchId.size() >= 1 &&
+             matchId.size() <= 64 &&
+             matchId.matches('^[a-zA-Z0-9_-]{1,64}$');
     }
 
     // ========================================================================
@@ -298,6 +310,8 @@ service cloud.firestore {
         'mapSkin',
         'charSkin',
         'charSkin2',
+        'xp',
+        'lastXpMatchId',
         'createdAt',
         'updatedAt'
       ];
@@ -317,6 +331,8 @@ service cloud.firestore {
              (!('mapSkin' in data) || (data.mapSkin is string && data.mapSkin in ['auto', 'strand', 'weihnachten'])) &&
              (!('charSkin' in data) || (data.charSkin is string && data.charSkin in ['auto', 'none', 'santa'])) &&
              (!('charSkin2' in data) || (data.charSkin2 is string && data.charSkin2 in ['auto', 'none', 'santa'])) &&
+             (!('xp' in data) || (data.xp is int && data.xp >= 0 && data.xp <= 10000000)) &&
+             (!('lastXpMatchId' in data) || isValidMatchId(data.lastXpMatchId)) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp &&
              data.updatedAt == request.time;
@@ -325,24 +341,54 @@ service cloud.firestore {
     // Validierung für das erstmalige Anlegen eines Benutzerprofils.
     function isValidUserProfileCreate(data) {
       return isValidUserProfile(data) &&
-             data.createdAt == request.time;
+             data.createdAt == request.time &&
+             (!('xp' in data) || data.xp == 0) &&
+             !('lastXpMatchId' in data);
     }
 
-    // Validierung für Profil-Updates: nur avatarColor, mapSkin, charSkin, charSkin2
-    // und updatedAt dürfen sich ändern; username, usernameKey und createdAt
-    // bleiben dauerhaft unveränderlich.
-    function isValidUserProfileUpdate(newData, oldData) {
-      return isValidUserProfile(newData) &&
-             newData.diff(oldData).affectedKeys().hasOnly([
+    // Update-Pfad 1: Profil-Einstellungen (avatarColor, mapSkin, charSkin, charSkin2, updatedAt).
+    function isValidUserProfileSettingsUpdate(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly([
                'avatarColor',
                'mapSkin',
                'charSkin',
                'charSkin2',
                'updatedAt'
+             ]);
+    }
+
+    // Update-Pfad 2: XP-Fortschreibung nach einem abgeschlossenen Match (+1..+200 XP).
+    function isValidUserProfileXpUpdate(newData, oldData) {
+      let hasPrevXp = 'xp' in oldData && oldData.xp is int;
+
+      return newData.diff(oldData).affectedKeys().hasOnly([
+               'xp',
+               'lastXpMatchId',
+               'updatedAt'
              ]) &&
+             'xp' in newData &&
+             'lastXpMatchId' in newData &&
+             newData.xp is int &&
+             newData.xp <= 10000000 &&
+             (
+               (!hasPrevXp && newData.xp > 0 && newData.xp <= 200) ||
+               (hasPrevXp && newData.xp > oldData.xp && newData.xp <= oldData.xp + 200)
+             ) &&
+             isValidMatchId(newData.lastXpMatchId) &&
+             (!('lastXpMatchId' in oldData) || newData.lastXpMatchId != oldData.lastXpMatchId);
+    }
+
+    // Validierung für Profil-Updates: entweder Einstellungs-Update oder XP-Update;
+    // username, usernameKey und createdAt bleiben dauerhaft unveränderlich.
+    function isValidUserProfileUpdate(newData, oldData) {
+      return isValidUserProfile(newData) &&
              newData.username == oldData.username &&
              newData.usernameKey == oldData.usernameKey &&
-             newData.createdAt == oldData.createdAt;
+             newData.createdAt == oldData.createdAt &&
+             (
+               isValidUserProfileSettingsUpdate(newData, oldData) ||
+               isValidUserProfileXpUpdate(newData, oldData)
+             );
     }
 
     // Validierung für eine Namensreservierung unter usernames/{usernameKey}.
@@ -500,14 +546,6 @@ service cloud.firestore {
              name.trim().size() >= 1 &&
              name.lower() != 'ai' &&
              name.trim().lower() != 'ai';
-    }
-
-    // Prüft eine gültige Match-ID (1..64 Zeichen, nur [a-zA-Z0-9_-]).
-    function isValidMatchId(matchId) {
-      return matchId is string &&
-             matchId.size() >= 1 &&
-             matchId.size() <= 64 &&
-             matchId.matches('^[a-zA-Z0-9_-]{1,64}$');
     }
 
     // ========================================================================

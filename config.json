@@ -51,6 +51,12 @@
   "online": {
     "maxSpectators": 5
   },
+  "xp": {
+    "win": 100,
+    "loss": 40,
+    "levelBase": 100,
+    "levelStep": 50
+  },
   "firebase": {
     "apiKey": "AIzaSyCf2ozsFLmHSv1Bd5JmRrMopYCSYFcT8g8",
     "authDomain": "klecksball.firebaseapp.com",

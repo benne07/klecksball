@@ -44,6 +44,8 @@ Ab und zu schweben Power-ups über dem Feld. Wer den Ball zuletzt berührt hat u
 
 Zum Spielen reicht weiterhin allein ein Spielername (Gastmodus). Wer sich für spätere Errungenschaften ein Konto anlegen möchte, findet oben rechts jederzeit **Anmelden** und **Registrieren** (mit einem eindeutigen Spielernamen – unabhängig von Groß-/Kleinschreibung und nicht `AI` – sowie einem Passwort mit mindestens 6 Zeichen). Registrierst du dich im selben Browser mit demselben Namen, den du schon als Gast genutzt hast, wird dein bestehender Gast-Benutzer samt Online-1v1-Bestenlisten-Stand direkt in das Konto übernommen. Ein Klick auf den Avatar oben rechts öffnet jederzeit das Menü für **Skins & Kosmetiks**, **Einstellungen**, **Anmelden** / **Registrieren** (im Gastmodus) bzw. **Mein Konto** (zum Wechseln der Avatar-Farbe) und **Abmelden** (wenn angemeldet). Eigene Map-Skins und Charakter-Kosmetiks sind nur mit Konto freigeschaltet und werden pro Konto gespeichert (`users/{uid}`), sodass bei jeder Anmeldung automatisch deine zuvor gewählten Skins und dein Charakter geladen werden.
 
+Für angemeldete Konten gibt es außerdem ein **Level- & XP-System**: Jedes Konto startet mit **Level 1** (`0 XP`). Nach jeder beendeten Partie im Modus **Zu zweit** oder als aktiver Spieler im **Online 1v1 / 2v2** erhältst du XP (mehr für einen Sieg, weniger für eine Niederlage; **Spiele gegen die KI** sowie das Zuschauen geben keine XP). Dein aktuelles Level steht direkt als Plakette am Avatar, und im geöffneten Avatar-Menü (sowie unter **Mein Konto**) siehst du deinen XP-Balken mit `aktueller XP / benötigter XP`.
+
 ## Online-1v1-Bestenliste & Spiel-Tracking (Firebase)
 
 Im Online-1v1 erscheint nach jedem Match eine Bestenliste mit Platzierung, Spielernamen, gesamten Siegen (erster ist der Spieler mit den meisten Siegen) und durchschnittlich erzielten Toren pro Match. Die Gesamtpunkte (`totalPoints`) werden mitgespeichert, aber nicht angezeigt. Über den Knopf **Bestenliste** unten rechts neben den Spielmodi lässt sich jederzeit das vollständige Popup öffnen.
@@ -125,6 +127,8 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 | `ai.<stufe>.reaction` | Reaktionszeit in Bildern | 15 / 7 / 2 |
 | `ai.<stufe>.jumpChance` / `dashChance` / `fireChance` | Wahrscheinlichkeit für Sprung, Dash, Feuerball (0 bis 1) | |
 | `online.maxSpectators` | Höchstzahl gleichzeitiger Zuschauer im 1v1 und 2v2 | 5 |
+| `xp.win` / `xp.loss` | XP pro beendetem Match für angemeldete Konten bei Sieg bzw. Niederlage (nicht gegen KI) | 100 / 40 |
+| `xp.levelBase` / `xp.levelStep` | Benötigte XP für Level 1→2 sowie zusätzlicher Anstieg je weiterem Level | 100 / 50 |
 | `firebase.apiKey` / `authDomain` / `projectId` / `storageBucket` / `messagingSenderId` / `appId` | Web-App-Zugangsdaten aus der Firebase Console für die Online-1v1-Bestenliste | `""` |
 | `firebase.collection` | Name der Firestore-Collection für die Online-1v1-Bestenliste | `"leaderboard_1v1"` |
 

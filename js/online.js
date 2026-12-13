@@ -906,6 +906,7 @@ function hostOverlay(){
       showOv(winText(w),`Endstand ${score[0]} : ${score[1]}.`,'Nochmal',newGame);
     }
     if(!is2v2()&&typeof showMatchLeaderboardInOverlay==='function')showMatchLeaderboardInOverlay();
+    if(typeof showMatchXpInOverlay==='function')showMatchXpInOverlay();
     return;
   }
   if(is2v2()){
@@ -944,6 +945,7 @@ function guestOverlay(){
     const w=score[0]>score[1]?0:1;
     showOv(winText(w),`Endstand ${score[0]} : ${score[1]}. Der Host kann eine neue Runde starten.`,null);
     if(!is2v2()&&typeof showMatchLeaderboardInOverlay==='function')showMatchLeaderboardInOverlay();
+    if(typeof showMatchXpInOverlay==='function')showMatchXpInOverlay();
     return;
   }
   if(!hasEnoughPlayers()){
@@ -1215,8 +1217,10 @@ function applyGame(g){
     if(stChanged&&st==='over'){
       if(!is2v2()&&typeof onOnline1v1MatchOver==='function'){
         onOnline1v1MatchOver(score[0]>score[1]?0:1,score[0],score[1],matchId);
-      }else if(is2v2()&&typeof trackFinishedMatch==='function'){
-        trackFinishedMatch({modeType:'online_2v2',winnerSide:score[0]>score[1]?0:1,scoreRed:score[0],scoreBlue:score[1],matchId});
+      }else if(is2v2()){
+        const w2=score[0]>score[1]?0:1;
+        if(typeof trackFinishedMatch==='function')trackFinishedMatch({modeType:'online_2v2',winnerSide:w2,scoreRed:score[0],scoreBlue:score[1],matchId});
+        if(typeof awardMatchXp==='function')awardMatchXp({modeType:'online_2v2',winnerSide:w2,matchId});
       }
     }
   }
