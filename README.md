@@ -127,7 +127,7 @@ Geschwindigkeiten sind in Pixel pro Bild angegeben (das Spiel läuft mit 60 Bild
 | `ai.<stufe>.reaction` | Reaktionszeit in Bildern | 15 / 7 / 2 |
 | `ai.<stufe>.jumpChance` / `dashChance` / `fireChance` | Wahrscheinlichkeit für Sprung, Dash, Feuerball (0 bis 1) | |
 | `online.maxSpectators` | Höchstzahl gleichzeitiger Zuschauer im 1v1 und 2v2 | 5 |
-| `xp.win` / `xp.loss` | XP pro beendetem Match für angemeldete Konten bei Sieg bzw. Niederlage (nicht gegen KI) | 100 / 40 |
+| `xp.win` / `xp.loss` | XP pro beendetem Match für angemeldete Konten bei Sieg bzw. Niederlage (nicht gegen KI) | 10 / 4 |
 | `xp.levelBase` / `xp.levelStep` | Benötigte XP für Level 1→2 sowie zusätzlicher Anstieg je weiterem Level | 100 / 50 |
 | `firebase.apiKey` / `authDomain` / `projectId` / `storageBucket` / `messagingSenderId` / `appId` | Web-App-Zugangsdaten aus der Firebase Console für die Online-1v1-Bestenliste | `""` |
 | `firebase.collection` | Name der Firestore-Collection für die Online-1v1-Bestenliste | `"leaderboard_1v1"` |

@@ -20,7 +20,7 @@ const CFG_DEFAULT={
     normal:{speed:.86,error:18,reaction:7,jumpChance:.5,dashChance:.35,fireChance:.25},
     profi:{speed:1,error:5,reaction:2,jumpChance:.9,dashChance:.7,fireChance:.55}},
   online:{maxSpectators:5},
-  xp:{win:100,loss:40,levelBase:100,levelStep:50},
+  xp:{win:10,loss:4,levelBase:100,levelStep:50},
   firebase:{apiKey:'',authDomain:'',projectId:'',storageBucket:'',messagingSenderId:'',appId:'',collection:'leaderboard_1v1'},
 };
 /* Grenzen, damit ein Tippfehler in config.json das Spiel nicht unspielbar macht */
